@@ -57,7 +57,8 @@ export default function CameraScreen() {
         onFrame={cam.onFrame}
         isActive={cam.isActive}
         shutterFlashStyle={cam.shutterFlashStyle}
-        onController={cam.onController}>
+        onController={cam.onController}
+        onFocusPoint={cam.onFocusPoint}>
         {showGrid ? <ViewfinderGrid /> : null}
         <LensSelector lenses={cam.lenses} selectedId={cam.lensId} onSelect={cam.selectLens} />
         <ExposureReadout isManual={exposure.isManual} onEditExposure={cam.editExposure} />
@@ -107,6 +108,7 @@ export default function CameraScreen() {
         disabled={!permission.hasPermission || !cam.device}
         fnActive={cam.panel !== 'film'}
         onFn={cam.toggleFn}
+        onFlip={cam.flipFacing}
         onShoot={cam.shoot}
         onOpenLastShot={cam.openLastShot}
       />

@@ -11,7 +11,7 @@ import { Asset, requestPermissionsAsync } from 'expo-media-library';
 
 import PhotoExif from '@modules/photo-exif';
 
-import type { SourcePhoto } from '../types/editor.types';
+import type { PhotoMeta, SourcePhoto } from '../types/editor.types';
 
 /** Opens the system photo picker. Returns null when the user cancels. */
 export async function pickPhoto(): Promise<SourcePhoto | null> {
@@ -66,6 +66,13 @@ export function resizeImage(image: SkImage, maxEdge: number): SkImage {
 /** Reads an image file into Skia memory without blocking the JS thread. */
 export function loadImageData(uri: string): Promise<SkData> {
   return Skia.Data.fromURI(uri);
+}
+
+/** Camera / exposure EXIF of a photo; empty when unavailable (no module, no EXIF). */
+export async function readPhotoMeta(uri: string): Promise<PhotoMeta> {
+  // Builds made before `readExif` existed lack the function: treat as no EXIF.
+  if (typeof PhotoExif?.readExif !== 'function') return {};
+  return PhotoExif.readExif(uri).catch(() => ({}));
 }
 
 /** EXIF to carry over from the original photo (see modules/photo-exif). */

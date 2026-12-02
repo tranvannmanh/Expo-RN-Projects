@@ -105,12 +105,65 @@ export type EffectOption<T extends string> = {
   mode: number;
 };
 
+/** Outline of the out-of-focus highlights (the lens aperture). */
+export type BokehShape = 'circle' | 'hexagon';
+
+/**
+ * Shallow depth of field: everything outside a round focus area is blurred
+ * like an out-of-focus lens, bright points turning into aperture-shaped discs.
+ */
+export type BokehSettings = {
+  enabled: boolean;
+  shape: BokehShape;
+  /** Focus point, normalized to the output frame (0..1). */
+  x: number;
+  y: number;
+  /** Blur strength, 0..100. */
+  blur: number;
+  /** Size of the sharp area, 0..100. */
+  focus: number;
+  /** How strongly highlights bloom into discs, 0..100. */
+  highlights: number;
+};
+
+export type BokehAmountKey = 'blur' | 'focus' | 'highlights';
+
+/** Border styles drawn around the exported photo. */
+export type FrameStyle = 'none' | 'info' | 'border' | 'polaroid' | 'film' | 'blur';
+
+export type FrameTone = 'white' | 'black';
+
+/** Shape of the whole framed image; `fit` hugs the photo. */
+export type FrameCanvas = 'fit' | '1:1' | '4:5' | '9:16';
+
+/** Text lines a frame can show (camera, date / lens, exposure, handwritten note). */
+export type FrameTextKey = 'title' | 'subtitle' | 'params' | 'caption';
+
+export type FrameText = Record<FrameTextKey, string>;
+
+export type FrameSettings = {
+  style: FrameStyle;
+  tone: FrameTone;
+  /** Border width, percent of the photo's short edge. */
+  thickness: number;
+  /** Shows the camera / exposure lines. */
+  showInfo: boolean;
+  canvas: FrameCanvas;
+  /** User edits of the text lines; a missing key follows the photo's EXIF. */
+  text: Partial<FrameText>;
+};
+
+/** Selected EXIF tags of a photo (ExifInterface tag name → value). */
+export type PhotoMeta = Record<string, string>;
+
 export type EditRecipe = {
   adjustments: Adjustments;
   filmId: string;
   effects: EffectSelection;
   curves: CurveSet;
   geometry: Geometry;
+  bokeh: BokehSettings;
+  frame: FrameSettings;
 };
 
 export type SourcePhoto = {
@@ -119,7 +172,7 @@ export type SourcePhoto = {
   height: number;
 };
 
-export type EditorTool = 'film' | 'effects' | 'adjust' | 'curve' | 'crop';
+export type EditorTool = 'film' | 'effects' | 'bokeh' | 'adjust' | 'curve' | 'crop' | 'frame';
 
 export type AspectRatioOption = {
   id: string;
@@ -172,6 +225,15 @@ export type PhotoUniforms = {
   lensAmount: number;
   filterMode: number;
   filterAmount: number;
+  /** Largest blur radius, fraction of the long edge (0 = bokeh off). */
+  bokehAmount: number;
+  /** Focus point, normalized to the output frame. */
+  bokehCenter: [number, number];
+  /** Radius of the sharp area, fraction of the short edge. */
+  bokehFocus: number;
+  bokehHighlights: number;
+  /** 0 = round, 1 = hexagonal aperture. */
+  bokehShape: number;
 };
 
 /** Material Symbols name accepted by expo-symbols on Android. */

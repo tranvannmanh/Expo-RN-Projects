@@ -6,13 +6,18 @@ import {
   TileMode,
   type SkData,
   type SkImage,
+  type SkSurface,
 } from '@shopify/react-native-skia';
 import { createWorkletRuntime, type WorkletRuntime } from 'react-native-worklets';
 
-import type { EditRecipe, FilmPreset, Size } from '../types/editor.types';
+import type { EditRecipe, FilmPreset, FrameText, Size } from '../types/editor.types';
+import { drawFrame, frameLayout } from './frame';
 import { centeredCrop, imageMatrix, outputSize } from './geometry';
 import { photoEffect } from './photo.shader';
 import { buildUniforms, flattenUniforms } from './uniforms';
+
+/** The blurred frame background is drawn from a small copy (blur hides detail anyway). */
+const FRAME_BACKGROUND_MAX_EDGE = 512;
 
 export type ProcessJob = {
   recipe: EditRecipe;
@@ -25,9 +30,16 @@ export type ProcessJob = {
   /** Long edge of the editor preview; keeps sharpen / grain scale consistent. */
   previewMaxEdge: number;
   quality: number;
-  /** Long:short ratio for a centered crop that follows the photo's orientation. */
+  /**
+   * Long:short ratio for a centered crop that follows the photo's orientation.
+   * The recipe's bokeh point then refers to the uncropped frame.
+   */
   aspect?: number;
   thumbMaxEdge?: number;
+  /** Text lines of the frame (EXIF with the user's edits applied). */
+  frameText: FrameText;
+  /** Printed on the film-strip frame. */
+  filmName: string;
 };
 
 export type ProcessResult = {
@@ -69,11 +81,11 @@ function scaled(image: SkImage, maxEdge: number): SkImage {
 }
 
 /**
- * Runs on a background worklet runtime: decode → aspect crop → downscale →
- * film shader → JPEG encode (+ thumbnail). Nothing here touches the JS thread,
- * so the UI stays responsive while a 12–50 MP photo is processed.
+ * Decode → aspect crop → downscale → film shader → frame → JPEG encode
+ * (+ thumbnail). Declared before `processPhoto`: a worklet captures what it
+ * calls when it is created, so a later declaration would be undefined.
  */
-export function processPhoto(data: SkData, job: ProcessJob): ProcessResult {
+function renderPhoto(data: SkData, job: ProcessJob): ProcessResult {
   'worklet';
   const full = Skia.Image.MakeImageFromEncoded(data);
   if (!full) throw new Error('Không đọc được ảnh');
@@ -83,7 +95,14 @@ export function processPhoto(data: SkData, job: ProcessJob): ProcessResult {
   if (job.aspect) {
     const frame: Size = { width: full.width(), height: full.height() };
     const ratio = frame.width >= frame.height ? job.aspect : 1 / job.aspect;
-    recipe = { ...recipe, geometry: { ...recipe.geometry, crop: centeredCrop(frame, ratio) } };
+    const crop = centeredCrop(frame, ratio);
+    // The bokeh point was chosen on the uncropped frame; keep it on the same spot.
+    const bokeh = {
+      ...recipe.bokeh,
+      x: (recipe.bokeh.x - crop.x) / crop.width,
+      y: (recipe.bokeh.y - crop.y) / crop.height,
+    };
+    recipe = { ...recipe, bokeh, geometry: { ...recipe.geometry, crop } };
   }
 
   const source = scaled(full, job.maxEdge);
@@ -99,6 +118,7 @@ export function processPhoto(data: SkData, job: ProcessJob): ProcessResult {
     detailScale,
     hasUserCurve: job.hasUserCurve,
     effects: recipe.effects,
+    bokeh: recipe.bokeh,
   });
   const image = source.makeShaderOptions(
     TileMode.Clamp,
@@ -116,20 +136,66 @@ export function processPhoto(data: SkData, job: ProcessJob): ProcessResult {
 
   const surface = Skia.Surface.MakeOffscreen(out.width, out.height);
   if (!surface) throw new Error('Ảnh quá lớn so với bộ nhớ GPU, hãy chọn kích thước nhỏ hơn');
+  const shader = photoEffect.makeShaderWithChildren(flattenUniforms(uniforms), [image, curves]);
   const paint = Skia.Paint();
-  paint.setShader(photoEffect.makeShaderWithChildren(flattenUniforms(uniforms), [image, curves]));
+  paint.setShader(shader);
   surface.getCanvas().drawRect(Skia.XYWHRect(0, 0, out.width, out.height), paint);
   const rendered = surface.makeImageSnapshot();
+  // The draw holds its own references; release ours so nothing waits for GC.
+  paint.dispose();
+  shader.dispose();
+  curves.dispose();
+  image.dispose();
 
+  const framed = frameLayout(out, recipe.frame);
+  let frameSurface: SkSurface | null = null;
+  let result: SkImage = rendered;
   try {
-    const jpegBase64 = rendered.encodeToBase64(ImageFormat.JPEG, job.quality);
-    const thumb = job.thumbMaxEdge ? scaled(rendered, job.thumbMaxEdge) : null;
-    return { jpegBase64, thumb, recipe, width: out.width, height: out.height };
+    if (framed) {
+      frameSurface = Skia.Surface.MakeOffscreen(framed.canvas.width, framed.canvas.height);
+      if (!frameSurface) throw new Error('Ảnh có viền quá lớn so với bộ nhớ GPU, hãy chọn kích thước nhỏ hơn');
+      const canvas = frameSurface.getCanvas();
+      const background =
+        recipe.frame.style === 'blur' ? scaled(rendered, FRAME_BACKGROUND_MAX_EDGE) : null;
+      drawFrame(canvas, {
+        layout: framed,
+        frame: recipe.frame,
+        text: job.frameText,
+        filmName: job.filmName,
+        background,
+      });
+      canvas.drawImage(rendered, framed.photo.x, framed.photo.y);
+      result = frameSurface.makeImageSnapshot();
+      // `scaled` hands back the photo itself when it is already small.
+      if (background && background !== rendered) background.dispose();
+    }
+    const jpegBase64 = result.encodeToBase64(ImageFormat.JPEG, job.quality);
+    const thumb = job.thumbMaxEdge ? scaled(result, job.thumbMaxEdge) : null;
+    return { jpegBase64, thumb, recipe, width: result.width(), height: result.height() };
   } finally {
+    if (result !== rendered) result.dispose();
+    frameSurface?.dispose();
     rendered.dispose();
     surface.dispose();
     if (source !== full) source.dispose();
     full.dispose();
+  }
+}
+
+/**
+ * Runs on a background worklet runtime (see `renderPhoto`). Nothing here
+ * touches the JS thread, so the UI stays responsive while a 12–50 MP photo is
+ * processed.
+ */
+export function processPhoto(data: SkData, job: ProcessJob): ProcessResult {
+  'worklet';
+  try {
+    return renderPhoto(data, job);
+  } catch (e) {
+    // Errors reach the JS thread as empty objects, so log the real one here.
+    const detail = e instanceof Error ? e.message : String(e);
+    console.warn(`[export] ${detail}`, e instanceof Error ? e.stack : '');
+    throw new Error(`Lỗi xử lý ảnh: ${detail}`);
   }
 }
 

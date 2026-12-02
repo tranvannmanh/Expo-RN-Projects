@@ -1,7 +1,13 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
-import { DEFAULT_FILM_ID, NO_EFFECTS, type EffectSelection } from '@/features/photo-editor';
+import {
+  DEFAULT_BOKEH,
+  DEFAULT_FILM_ID,
+  NO_EFFECTS,
+  type BokehSettings,
+  type EffectSelection,
+} from '@/features/photo-editor';
 import { zustandMMKVStorage } from '@/shared/services/storage.service';
 
 import {
@@ -27,6 +33,11 @@ type CameraState = {
   filmId: string;
   /** Lens simulation / light filter shown live and rendered into captures. */
   effects: EffectSelection;
+  /**
+   * Shallow depth of field, live and in captures. Its focus point follows
+   * tap-to-focus and is normalized to the full (uncropped) sensor frame.
+   */
+  bokeh: BokehSettings;
   flashMode: FlashMode;
   /** Delay between the shutter press and the capture (0 = off). */
   selfTimer: SelfTimer;
@@ -57,6 +68,7 @@ type CameraState = {
   lastTimings: CaptureTimings | null;
   setFilm: (filmId: string) => void;
   setEffects: (patch: Partial<EffectSelection>) => void;
+  setBokeh: (patch: Partial<BokehSettings>) => void;
   cycleFlash: () => void;
   cycleSelfTimer: () => void;
   setWhiteBalance: (patch: Partial<WhiteBalanceSettings>) => void;
@@ -81,6 +93,7 @@ export const useCameraStore = create<CameraState>()(
     (set, get) => ({
       filmId: DEFAULT_FILM_ID,
       effects: NO_EFFECTS,
+      bokeh: DEFAULT_BOKEH,
       flashMode: 'off',
       selfTimer: 0,
       whiteBalance: DEFAULT_WHITE_BALANCE,
@@ -100,6 +113,7 @@ export const useCameraStore = create<CameraState>()(
       lastTimings: null,
       setFilm: (filmId) => set({ filmId }),
       setEffects: (patch) => set((s) => ({ effects: { ...s.effects, ...patch } })),
+      setBokeh: (patch) => set((s) => ({ bokeh: { ...s.bokeh, ...patch } })),
       cycleFlash: () => {
         const index = FLASH_ORDER.indexOf(get().flashMode);
         set({ flashMode: FLASH_ORDER[(index + 1) % FLASH_ORDER.length] });
@@ -143,6 +157,7 @@ export const useCameraStore = create<CameraState>()(
         showGrid: s.showGrid,
         aspectId: s.aspectId,
         showPerfHud: s.showPerfHud,
+        bokeh: s.bokeh,
       }),
     },
   ),

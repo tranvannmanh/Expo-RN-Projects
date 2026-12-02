@@ -49,7 +49,7 @@ export default function StudioScreen() {
 								style={[styles.headerIcon, tone.heroIcon]}
 								contentFit="cover"
 							/>
-							<ThemedText type="smallBold">Film-Photo Pro</ThemedText>
+							<ThemedText type="smallBold">F-Photo Pro</ThemedText>
 						</View>
 						<RecentPhotos
 							photos={photos}
@@ -67,7 +67,7 @@ export default function StudioScreen() {
 							style={[styles.heroIcon, tone.heroIcon]}
 							contentFit="cover"
 						/>
-						<ThemedText type="subtitle">Film-Photo Pro</ThemedText>
+						<ThemedText type="subtitle">F-Photo Pro</ThemedText>
 					</ThemedView>
 				)}
 

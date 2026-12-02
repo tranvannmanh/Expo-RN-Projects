@@ -34,6 +34,16 @@ class PhotoExifModule : Module() {
       for ((tag, value) in overrides) target.setAttribute(tag, value)
       target.saveAttributes()
     }
+
+    /**
+     * Camera / exposure tags of a photo (tag name → value) for the frame text.
+     * Missing tags are left out; an unreadable file gives an empty map.
+     */
+    AsyncFunction("readExif") { uri: String ->
+      val source = readSource(uri) ?: return@AsyncFunction emptyMap<String, String>()
+      READ_TAGS.mapNotNull { tag -> source.getAttribute(tag)?.takeIf { it.isNotBlank() }?.let { tag to it.trim() } }
+        .toMap()
+    }
   }
 
   private fun filePath(uri: String): String = Uri.parse(uri).path ?: uri
@@ -55,6 +65,21 @@ class PhotoExifModule : Module() {
   }
 
   companion object {
+    private val READ_TAGS =
+      listOf(
+        ExifInterface.TAG_MAKE,
+        ExifInterface.TAG_MODEL,
+        ExifInterface.TAG_DATETIME_ORIGINAL,
+        ExifInterface.TAG_DATETIME,
+        ExifInterface.TAG_EXPOSURE_TIME,
+        ExifInterface.TAG_F_NUMBER,
+        ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY,
+        ExifInterface.TAG_FOCAL_LENGTH,
+        ExifInterface.TAG_FOCAL_LENGTH_IN_35MM_FILM,
+        ExifInterface.TAG_LENS_MAKE,
+        ExifInterface.TAG_LENS_MODEL,
+      )
+
     private val COPIED_TAGS =
       listOf(
         ExifInterface.TAG_MAKE,

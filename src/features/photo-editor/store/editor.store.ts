@@ -1,14 +1,18 @@
 import { create } from 'zustand';
 
 import { DEFAULT_ADJUSTMENTS } from '../constants/adjustments.constants';
+import { DEFAULT_BOKEH } from '../constants/bokeh.constants';
 import { DEFAULT_GEOMETRY, MAX_HISTORY } from '../constants/editor.constants';
 import { NO_EFFECTS } from '../constants/effects.constants';
 import { DEFAULT_FILM_ID, IDENTITY_CURVES } from '../constants/film-presets.constants';
+import { DEFAULT_FRAME } from '../constants/frame.constants';
 import type {
   AdjustmentKey,
+  BokehSettings,
   EditorTool,
   EffectSelection,
   EditRecipe,
+  FrameSettings,
   SourcePhoto,
 } from '../types/editor.types';
 
@@ -18,6 +22,8 @@ export const createDefaultRecipe = (): EditRecipe => ({
   effects: NO_EFFECTS,
   curves: IDENTITY_CURVES,
   geometry: DEFAULT_GEOMETRY,
+  bokeh: DEFAULT_BOKEH,
+  frame: DEFAULT_FRAME,
 });
 
 type EditorState = {
@@ -45,6 +51,8 @@ type EditorState = {
   setAdjustment: (key: AdjustmentKey, value: number) => void;
   selectFilm: (filmId: string) => void;
   setEffects: (patch: Partial<EffectSelection>) => void;
+  setBokeh: (patch: Partial<BokehSettings>) => void;
+  setFrame: (patch: Partial<FrameSettings>) => void;
   /** Applies color edits of another recipe, keeping this photo's geometry. */
   pasteRecipe: (recipe: EditRecipe) => void;
   setAspectId: (aspectId: string) => void;
@@ -61,6 +69,8 @@ const withDefaults = (recipe: Partial<EditRecipe> = {}): EditRecipe => {
     ...recipe,
     adjustments: { ...base.adjustments, ...recipe.adjustments },
     effects: { ...base.effects, ...recipe.effects },
+    bokeh: { ...base.bokeh, ...recipe.bokeh },
+    frame: { ...base.frame, ...recipe.frame },
   };
 };
 
@@ -118,9 +128,18 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
   selectFilm: (filmId) =>
     get().apply({ filmId, adjustments: { ...get().recipe.adjustments, filmStrength: 100 } }),
   setEffects: (patch) => get().apply({ effects: { ...get().recipe.effects, ...patch } }),
+  setBokeh: (patch) => get().apply({ bokeh: { ...get().recipe.bokeh, ...patch } }),
+  setFrame: (patch) => get().apply({ frame: { ...get().recipe.frame, ...patch } }),
   pasteRecipe: (recipe) => {
-    const { adjustments, filmId, effects, curves } = withDefaults(recipe);
-    get().apply({ adjustments, filmId, effects, curves });
+    const { adjustments, filmId, effects, curves, frame } = withDefaults(recipe);
+    // The frame style carries over; its text (and the bokeh point) belong to each photo.
+    get().apply({
+      adjustments,
+      filmId,
+      effects,
+      curves,
+      frame: { ...frame, text: get().recipe.frame.text },
+    });
   },
   setAspectId: (aspectId) => set({ aspectId }),
 }));

@@ -80,7 +80,7 @@ index 0000000000000000000000000000000000000000..1040acfd0937a391aedc7104cc1d5b20
 +  }
 +}
 diff --git a/android/src/main/java/com/margelo/nitro/camera/hybrids/HybridCameraController.kt b/android/src/main/java/com/margelo/nitro/camera/hybrids/HybridCameraController.kt
-index 337601a7029d7d354a999275e1c1860b271b6fcf..a56010ca59ec1fd1be9c1eadc3df6c442db6bc1f 100644
+index 337601a7029d7d354a999275e1c1860b271b6fcf..e6c67d9953279ff44aba36d6316732e2bbb777af 100644
 --- a/android/src/main/java/com/margelo/nitro/camera/hybrids/HybridCameraController.kt
 +++ b/android/src/main/java/com/margelo/nitro/camera/hybrids/HybridCameraController.kt
 @@ -2,6 +2,16 @@ package com.margelo.nitro.camera.hybrids
@@ -144,7 +144,7 @@ index 337601a7029d7d354a999275e1c1860b271b6fcf..a56010ca59ec1fd1be9c1eadc3df6c44
          .await()
      }
    }
-@@ -300,59 +320,208 @@ class HybridCameraController(
+@@ -300,59 +320,213 @@ class HybridCameraController(
      )
    }
  
@@ -171,15 +171,19 @@ index 337601a7029d7d354a999275e1c1860b271b6fcf..a56010ca59ec1fd1be9c1eadc3df6c44
 +    get() = camera.cameraInfo.cameraCharacteristicsOrNull
 +
 +  // [Film Studio patch] Keep the viewfinder fluid in low light: auto exposure may
-+  // not stretch frames below MIN_PREVIEW_FPS (it raises ISO instead). Picked from
-+  // the ranges this camera advertises, so it works on any device.
++  // not stretch frames below MIN_PREVIEW_FPS (it raises ISO instead), and never
++  // runs above MAX_PREVIEW_FPS: every frame goes through the film shader, so 60 fps
++  // doubles GPU work and heat for no visible gain. Picked from the ranges this
++  // camera advertises, so it works on any device.
 +  private val autoExposureFpsRange: Range<Int>? by lazy {
 +    val ranges = characteristics?.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)
 +    if (ranges.isNullOrEmpty()) return@lazy null
++    val byPreference = compareBy<Range<Int>>({ it.upper }, { -it.lower })
 +    ranges
-+      .filter { it.lower >= MIN_PREVIEW_FPS }
-+      .maxWithOrNull(compareBy<Range<Int>>({ it.upper }, { -it.lower }))
-+      ?: ranges.maxByOrNull { it.lower }
++      .filter { it.lower >= MIN_PREVIEW_FPS && it.upper <= MAX_PREVIEW_FPS }
++      .maxWithOrNull(byPreference)
++      ?: ranges.filter { it.upper <= MAX_PREVIEW_FPS }.maxWithOrNull(byPreference)
++      ?: ranges.minByOrNull { it.upper }
 +  }
 +
 +  private fun currentOptions(): CaptureRequestOptions {
@@ -377,6 +381,7 @@ index 337601a7029d7d354a999275e1c1860b271b6fcf..a56010ca59ec1fd1be9c1eadc3df6c44
 +  private companion object {
 +    /** Lowest viewfinder frame rate auto exposure may drop to. */
 +    const val MIN_PREVIEW_FPS = 15
++    const val MAX_PREVIEW_FPS = 30
 +
 +    /** Green reduction per 100 tint (magenta direction). */
 +    const val TINT_STRENGTH = 0.3

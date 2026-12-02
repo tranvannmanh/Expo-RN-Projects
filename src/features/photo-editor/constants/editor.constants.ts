@@ -60,9 +60,11 @@ export const ASPECT_RATIOS: AspectRatioOption[] = [
 export const EDITOR_TOOLS: { id: EditorTool; label: string; icon: AndroidIcon }[] = [
   { id: 'film', label: 'Film', icon: 'photo_filter' },
   { id: 'effects', label: 'Hiệu ứng', icon: 'camera' },
+  { id: 'bokeh', label: 'Bokeh', icon: 'blur_on' },
   { id: 'adjust', label: 'Chỉnh', icon: 'tune' },
   { id: 'curve', label: 'Curve', icon: 'show_chart' },
   { id: 'crop', label: 'Cắt', icon: 'crop' },
+  { id: 'frame', label: 'Viền', icon: 'filter_frames' },
 ];
 
 export const CURVE_CHANNELS: { id: CurveChannel; label: string }[] = [

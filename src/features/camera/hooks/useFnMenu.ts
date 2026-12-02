@@ -29,13 +29,12 @@ const ON = 'ON';
 export function useFnMenu(input: FnMenuInput): FnItem[] {
   const filmId = useCameraStore((s) => s.filmId);
   const effects = useCameraStore((s) => s.effects);
+  const bokeh = useCameraStore((s) => s.bokeh);
   const selfTimer = useCameraStore((s) => s.selfTimer);
   const whiteBalance = useCameraStore((s) => s.whiteBalance);
   const wbOption = getWhiteBalanceOption(whiteBalance.preset);
-  const facing = useCameraStore((s) => s.facing);
   const showGrid = useCameraStore((s) => s.showGrid);
   const cycleSelfTimer = useCameraStore((s) => s.cycleSelfTimer);
-  const flipFacing = useCameraStore((s) => s.flipFacing);
   const toggleGrid = useCameraStore((s) => s.toggleGrid);
 
   const { mode, exposure, openPanel } = input;
@@ -82,6 +81,12 @@ export function useFnMenu(input: FnMenuInput): FnItem[] {
       onPress: () => openPanel('effects'),
     },
     {
+      id: 'bokeh',
+      icon: 'blur_on',
+      value: bokeh.enabled ? 'BOKEH' : OFF,
+      onPress: () => openPanel('bokeh'),
+    },
+    {
       id: 'grid',
       icon: showGrid ? 'grid_on' : 'grid_off',
       value: showGrid ? ON : OFF,
@@ -92,12 +97,6 @@ export function useFnMenu(input: FnMenuInput): FnItem[] {
       icon: SELF_TIMER_ICONS[selfTimer],
       value: selfTimer ? formatSelfTimer(selfTimer) : OFF,
       onPress: cycleSelfTimer,
-    },
-    {
-      id: 'facing',
-      icon: 'flip_camera_android',
-      value: facing === 'back' ? 'SAU' : 'TRƯỚC',
-      onPress: flipFacing,
     },
     {
       id: 'aspect',

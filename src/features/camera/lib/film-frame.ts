@@ -8,6 +8,7 @@ import {
   buildUniforms,
   flattenUniforms,
   photoEffect,
+  type BokehSettings,
   type EffectSelection,
   type FilmPreset,
 } from '@/features/photo-editor';
@@ -24,6 +25,12 @@ export const frameStats = createSynchronizable({ frames: 0, renderMs: 0 });
 /** Exposure gain (stops) added to viewfinder frames only, set by S / M exposure simulation. */
 export const previewGainEv = createSynchronizable(0);
 
+/**
+ * Bokeh focus point (normalized frame coordinates). Read every frame, so a tap
+ * moves it without rebuilding the frame renderer.
+ */
+export const bokehFocusPoint = createSynchronizable({ x: 0.5, y: 0.5 });
+
 export type FrameRenderer = (
   frame: Frame,
   render: (onDraw: (state: SkiaOnFrameState) => void) => void,
@@ -39,6 +46,7 @@ export function createFilmFrameRenderer(
   lut: SkImage,
   effects: EffectSelection,
   colorShift: ColorShift,
+  bokeh: BokehSettings,
 ): FrameRenderer {
   const base = buildUniforms({ ...DEFAULT_ADJUSTMENTS, ...colorShift }, {
     film,
@@ -47,7 +55,9 @@ export function createFilmFrameRenderer(
     detailScale: 1,
     hasUserCurve: false,
     effects,
+    bokeh,
   });
+  const hasBokeh = bokeh.enabled;
 
   return (frame, render) => {
     'worklet';
@@ -67,14 +77,23 @@ export function createFilmFrameRenderer(
         FilterMode.Linear,
         MipmapMode.None,
       );
+      const focus = hasBokeh ? bokehFocusPoint.getBlocking() : null;
       const uniforms = flattenUniforms({
         ...base,
         exposure: base.exposure + previewGainEv.getBlocking(),
         outSize: [width, height],
+        bokehCenter: focus ? [focus.x, focus.y] : base.bokehCenter,
       });
+      const shader = photoEffect.makeShaderWithChildren(uniforms, [image, curves]);
       const paint = Skia.Paint();
-      paint.setShader(photoEffect.makeShaderWithChildren(uniforms, [image, curves]));
+      paint.setShader(shader);
       canvas.drawRect(Skia.XYWHRect(0, 0, width, height), paint);
+      // Free the native objects now: the camera runtime's GC runs too rarely to
+      // keep up with 30 allocations a second, so memory (and heat) would build up.
+      paint.dispose();
+      shader.dispose();
+      curves.dispose();
+      image.dispose();
     });
     if (PERF_TOOLS_ENABLED) {
       const elapsed = performance.now() - startedAt;

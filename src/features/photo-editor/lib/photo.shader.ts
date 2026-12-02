@@ -7,7 +7,8 @@ import { Skia } from '@shopify/react-native-skia';
  * Order: sharpen -> exposure / white balance (linear light) -> film simulation
  * -> tone (contrast, brightness, highlights, shadows, whites, blacks, clarity)
  * -> user curves -> saturation / vibrance -> fade -> lens look -> light filter
- * -> vignette -> grain. Lens distortion remaps the sampling position first.
+ * -> vignette -> grain. Lens distortion remaps the sampling position first;
+ * bokeh (when on) replaces the lens blur / aberration sampling.
  *
  * `lut` is a 256x2 texture: row 0 = film tone curve, row 1 = user curve.
  */
@@ -48,6 +49,11 @@ uniform float lensMode;
 uniform float lensAmount;
 uniform float filterMode;
 uniform float filterAmount;
+uniform float bokehAmount;
+uniform float2 bokehCenter;
+uniform float bokehFocus;
+uniform float bokehHighlights;
+uniform float bokehShape;
 
 const float3 LUMA = float3(0.2126, 0.7152, 0.0722);
 
@@ -104,9 +110,12 @@ float2 lensWarp(float2 xy) {
     return c + d / len * fisheyeRadius(len / corner, 0.05 + 1.3 * lensAmount) * corner;
   }
   if (isLens(2.0)) {
-    // The whole frame squeezed into a circle inscribed in the output.
-    float r = min(len / min(c.x, c.y), 1.0);
-    return c + d / len * fisheyeRadius(r, 0.6 + 0.8 * lensAmount) * corner;
+    // Circular fisheye: the image circle maps onto the largest circle inside the
+    // source. Mapping it to the corner radius would reach past the frame edges
+    // along the short axis, where clamped sampling smears the border pixels.
+    float inner = min(c.x, c.y);
+    float r = min(len / inner, 1.0);
+    return c + d / len * fisheyeRadius(r, 0.6 + 0.8 * lensAmount) * inner;
   }
   if (isLens(6.0)) {
     return c + d / len * fisheyeRadius(len / corner, 0.05 + 0.5 * lensAmount) * corner;
@@ -164,6 +173,48 @@ float3 lensSample(float2 p) {
     c.b = image.eval(p - d * ca * lensAmount).b;
   }
   return c;
+}
+
+// Bokeh: blur radius (px) of the circle of confusion at p. 0 inside the focus
+// area, growing to the full radius across the feather (bokehFeather in TS).
+float bokehCoc(float2 p) {
+  float focusPx = bokehFocus * min(outSize.x, outSize.y);
+  float feather = focusPx * 0.8 + 0.06 * maxDim();
+  float d = length(p - bokehCenter * outSize);
+  return bokehAmount * maxDim() * smoothstep(focusPx, focusPx + feather, d);
+}
+
+// Distance from the center to the aperture outline at angle a (corners = 1).
+float apertureEdge(float a) {
+  if (bokehShape < 0.5) return 1.0;
+  float sector = 1.0471976;
+  float t = mod(a, sector) - sector * 0.5;
+  return 0.8660254 / cos(t);
+}
+
+// Gathers an aperture-shaped disc around p in (approximately) linear light.
+// Highlights get extra weight, so bright points open up into discs. A sample
+// only counts when its own blur reaches p: the sharp subject does not bleed
+// into the blurred background around it.
+float3 bokehSample(float2 p) {
+  float coc = bokehCoc(p);
+  float3 center = image.eval(p).rgb;
+  if (coc < 0.75) return center;
+  float spin = hash(p) * 6.2831853;
+  float3 acc = center * center;
+  float total = 1.0;
+  for (int i = 0; i < 48; i++) {
+    float fi = float(i);
+    float a = fi * 2.3999632 + spin;
+    float r = sqrt((fi + 0.5) / 48.0) * apertureEdge(a) * coc;
+    float2 s = p + float2(cos(a), sin(a)) * r;
+    float3 c = image.eval(s).rgb;
+    float l = luma(c);
+    float w = (1.0 + bokehHighlights * 24.0 * pow(l, 8.0)) * clamp(bokehCoc(s) - r + 1.0, 0.0, 1.0);
+    acc += c * c * (1.0 + bokehHighlights * 1.5 * smoothstep(0.8, 1.0, l)) * w;
+    total += w;
+  }
+  return sqrt(acc / total);
 }
 
 // Anamorphic flare: bright sources smeared into long horizontal blue streaks.
@@ -235,14 +286,23 @@ half4 main(float2 xy) {
     return half4(image.eval(xy));
   }
   float2 p = lensWarp(xy);
-  float3 c = lensSample(p);
+  // 1 where bokeh blurs the image: detail tools stay off there.
+  float defocus = 0.0;
+  float3 c = float3(0.0);
+  if (bokehAmount > 0.0) {
+    defocus = smoothstep(0.0, 2.0, bokehCoc(p));
+    c = bokehSample(p);
+  } else {
+    c = lensSample(p);
+  }
 
   // Luminance unsharp mask (cross kernel) – avoids color fringing.
-  if (sharpen > 0.0) {
+  float sharpenAmount = sharpen * (1.0 - defocus);
+  if (sharpenAmount > 0.0) {
     float r = detailScale;
     float3 blur = (sampleRGB(p + float2(r, 0.0)) + sampleRGB(p - float2(r, 0.0)) +
                    sampleRGB(p + float2(0.0, r)) + sampleRGB(p - float2(0.0, r))) * 0.25;
-    c += float3(luma(c - blur) * sharpen * 2.5);
+    c += float3(luma(c - blur) * sharpenAmount * 2.5);
   }
 
   // Local mean luminance drives clarity and the highlight/shadow masks.
@@ -257,6 +317,7 @@ half4 main(float2 xy) {
     }
     localMean = acc / 16.0;
   }
+  localMean = mix(localMean, luma(c), defocus);
 
   // Exposure and white balance in linear light.
   float3 lin = toLinear(c) * exp2(exposure);

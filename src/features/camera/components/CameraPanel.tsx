@@ -9,6 +9,7 @@ import { CameraLayout } from '../constants/camera.constants';
 import type { CameraPanel as Panel, CaptureMode, ExposureSettings } from '../types/camera.types';
 import type { FnItem } from '../types/fn.types';
 import { AspectPicker } from './AspectPicker';
+import { CameraBokehPicker } from './CameraBokehPicker';
 import { CameraFilmPicker } from './CameraFilmPicker';
 import { CameraEffectPicker } from './CameraEffectPicker';
 import { CameraModeBar } from './CameraModeBar';
@@ -39,6 +40,7 @@ const TITLES: Partial<Record<Panel, string>> = {
   filmPicker: 'Màu phim',
   aspect: 'Tỷ lệ khung hình',
   effects: 'Hiệu ứng ống kính',
+  bokeh: 'Bokeh (xóa phông)',
   whiteBalance: 'Cân bằng trắng',
   whiteBalanceShift: 'Tinh chỉnh cân bằng trắng',
 };
@@ -65,6 +67,8 @@ export function CameraPanel(props: CameraPanelProps) {
         return <AspectPicker />;
       case 'effects':
         return <CameraEffectPicker sample={props.sample} />;
+      case 'bokeh':
+        return <CameraBokehPicker />;
       case 'whiteBalance':
         return (
           <WhiteBalancePicker

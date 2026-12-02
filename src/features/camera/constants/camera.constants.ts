@@ -1,6 +1,10 @@
 import * as Device from 'expo-device';
 import { Dimensions } from 'react-native';
-import { CommonResolutions, type TargetVideoPixelFormat } from 'react-native-vision-camera';
+import {
+  CommonResolutions,
+  type FocusOptions,
+  type TargetVideoPixelFormat,
+} from 'react-native-vision-camera';
 
 import type { AndroidIcon } from '@/features/photo-editor';
 
@@ -37,10 +41,11 @@ export const getAspectOption = (id: string): AspectOption =>
 export const PERF_TOOLS_ENABLED = __DEV__;
 
 /**
- * Viewfinder frames only need to match the screen (capped at 1080 px wide):
- * smaller frames keep the per-frame shader + copy cheap on any phone.
+ * Viewfinder frames are shaded, copied to the CPU and re-uploaded every frame,
+ * so their size drives heat and battery. 720 px wide is sharp enough for the
+ * viewfinder; the saved photo always uses the full sensor resolution.
  */
-const PREVIEW_MAX_SHORT_EDGE = 1080;
+const PREVIEW_MAX_SHORT_EDGE = 720;
 const previewShortEdge = Math.min(
   PREVIEW_MAX_SHORT_EDGE,
   Math.round(Dimensions.get('screen').width * Dimensions.get('screen').scale),
@@ -48,6 +53,16 @@ const previewShortEdge = Math.min(
 export const PREVIEW_RESOLUTION = {
   width: previewShortEdge,
   height: Math.round((previewShortEdge * 4) / 3),
+};
+/**
+ * Tap / half-press focus. VisionCamera's default `autoResetAfter: 5` hands focus
+ * back to whole-frame continuous AF after 5 s, which then refocuses on whatever
+ * dominates the scene. Keep the chosen point until the next tap instead.
+ */
+export const TAP_FOCUS_OPTIONS: FocusOptions = {
+  responsiveness: 'snappy',
+  adaptiveness: 'continuous',
+  autoResetAfter: null,
 };
 export const PHOTO_RESOLUTION = CommonResolutions.UHD_4_3;
 export const PHOTO_QUALITY = 0.95;

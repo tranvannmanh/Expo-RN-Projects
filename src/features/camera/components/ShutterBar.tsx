@@ -1,9 +1,11 @@
 import { Canvas, Image } from '@shopify/react-native-skia';
+import { SymbolView } from 'expo-symbols';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 
 import { EditorColors, Motion, Radius, Spacing } from '@/constants/theme';
+import { EditorLayout } from '@/features/photo-editor';
 
 import { CameraLayout } from '../constants/camera.constants';
 import type { CapturedShot } from '../types/camera.types';
@@ -18,6 +20,7 @@ type ShutterBarProps = {
   /** Fn menu (or a picker opened from it) is showing. */
   fnActive: boolean;
   onFn: () => void;
+  onFlip: () => void;
   onShoot: () => void;
   onOpenLastShot: () => void;
 };
@@ -31,6 +34,7 @@ export function ShutterBar({
   disabled,
   fnActive,
   onFn,
+  onFlip,
   onShoot,
   onOpenLastShot,
 }: ShutterBarProps) {
@@ -38,21 +42,39 @@ export function ShutterBar({
 
   return (
     <View style={styles.bar}>
-      <Pressable
-        onPress={onOpenLastShot}
-        disabled={!lastShot || isSaving}
-        style={({ pressed }) => [styles.thumb, pressed && styles.pressed]}>
-        {thumb ? (
-          <Canvas style={styles.thumbCanvas}>
-            <Image image={thumb} x={0} y={0} width={THUMB} height={THUMB} fit="cover" />
-          </Canvas>
-        ) : null}
-        {isSaving ? (
-          <View style={styles.thumbSaving}>
-            <ActivityIndicator color={EditorColors.accent} />
-          </View>
-        ) : null}
-      </Pressable>
+      <View style={styles.left}>
+        <Pressable
+          onPress={onOpenLastShot}
+          disabled={!lastShot || isSaving}
+          style={({ pressed }) => [styles.thumb, pressed && styles.pressed]}>
+          {thumb ? (
+            <Canvas style={styles.thumbCanvas}>
+              <Image image={thumb} x={0} y={0} width={THUMB} height={THUMB} fit="cover" />
+            </Canvas>
+          ) : null}
+          {isSaving ? (
+            <View style={styles.thumbSaving}>
+              <ActivityIndicator color={EditorColors.accent} />
+            </View>
+          ) : null}
+        </Pressable>
+
+        <Pressable
+          onPress={onFlip}
+          disabled={isCapturing || disabled}
+          accessibilityLabel="Đổi camera trước/sau"
+          style={({ pressed }) => [
+            styles.flip,
+            disabled && styles.disabled,
+            pressed && styles.pressed,
+          ]}>
+          <SymbolView
+            name={{ android: 'flip_camera_android', ios: 'arrow.triangle.2.circlepath.camera' }}
+            size={EditorLayout.iconSize}
+            tintColor={EditorColors.text}
+          />
+        </Pressable>
+      </View>
 
       <Pressable
         onPress={onShoot}
@@ -84,9 +106,23 @@ const styles = StyleSheet.create({
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Spacing.five,
+    paddingHorizontal: Spacing.four,
     paddingVertical: Spacing.three,
+  },
+  left: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingRight: Spacing.four,
+  },
+  flip: {
+    width: CameraLayout.lensButtonSize,
+    height: CameraLayout.lensButtonSize,
+    borderRadius: Radius.pill,
+    backgroundColor: EditorColors.surfaceHigh,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   thumb: {
     width: THUMB,
@@ -132,8 +168,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   side: {
-    width: CameraLayout.fnButtonWidth,
-    alignItems: 'center',
+    flex: 1,
+    alignItems: 'flex-end',
   },
   fn: {
     width: CameraLayout.fnButtonWidth,

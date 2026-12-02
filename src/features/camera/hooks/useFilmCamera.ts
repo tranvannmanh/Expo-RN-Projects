@@ -1,19 +1,29 @@
 import { useIsFocused, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import * as Haptics from 'expo-haptics';
-import { VisionCamera, usePhotoOutput, type CameraController } from 'react-native-vision-camera';
+import {
+  VisionCamera,
+  useOrientation,
+  usePhotoOutput,
+  type CameraController,
+  type Point,
+} from 'react-native-vision-camera';
 
 import { useEditorStore } from '@/features/photo-editor';
 
 import {
   DEFAULT_ASPECT_ID as ASPECT_FULL_FRAME,
   FLASH_BLOCKED_REASONS,
+  ORIENTATION_UI_DEGREES,
   PHOTO_QUALITY,
   PHOTO_RESOLUTION,
   EDIT_MODE,
   getAspectOption,
+  TAP_FOCUS_OPTIONS,
 } from '../constants/camera.constants';
+import { rotateFramePoint } from '../lib/bokeh-point';
 import { activeParams } from '../lib/exposure';
+import { bokehFocusPoint } from '../lib/film-frame';
 import { colorShiftOf } from '../lib/white-balance';
 import { useCameraStore } from '../store/camera.store';
 import type { CameraPanel, ExposureParam } from '../types/camera.types';
@@ -38,6 +48,7 @@ export function useFilmCamera() {
   const colorShift = colorShiftOf(whiteBalance);
   const flashMode = useCameraStore((s) => s.flashMode);
   const facing = useCameraStore((s) => s.facing);
+  const flipFacing = useCameraStore((s) => s.flipFacing);
   const lastShot = useCameraStore((s) => s.lastShot);
   const isSaving = useCameraStore((s) => s.isSaving);
   const aspect = getAspectOption(useCameraStore((s) => s.aspectId));
@@ -63,7 +74,18 @@ export function useFilmCamera() {
   });
   const outputs = useMemo(() => [photoOutput], [photoOutput]);
   const sample = useFilmSample();
-  const onFrame = useFilmFrameRenderer(filmId, effects, colorShift);
+  const bokeh = useCameraStore((s) => s.bokeh);
+  const setBokeh = useCameraStore((s) => s.setBokeh);
+  const onFrame = useFilmFrameRenderer(filmId, effects, colorShift, bokeh);
+  const orientation = useOrientation('device') ?? 'up';
+
+  // The viewfinder reads the focus point every frame (no renderer rebuild per tap).
+  useEffect(() => {
+    bokehFocusPoint.setBlocking({ x: bokeh.x, y: bokeh.y });
+  }, [bokeh.x, bokeh.y]);
+
+  /** Tap-to-focus also places the bokeh focus point. */
+  const onFocusPoint = (point: Point) => setBokeh({ x: point.x, y: point.y });
   const exposure = useExposureControl(activeController);
   const whiteBalanceControl = useWhiteBalance(activeController);
   const capture = useCapturePhoto();
@@ -99,6 +121,8 @@ export function useFilmCamera() {
       output: photoOutput,
       filmId,
       effects,
+      // The saved photo is upright for how the phone is held; turn the focus point with it.
+      bokeh: { ...bokeh, ...rotateFramePoint(bokeh, ORIENTATION_UI_DEGREES[orientation]) },
       colorShift,
       flashMode: hasFlash ? flashMode : 'off',
       exposureSeconds: expectedExposureSeconds(),
@@ -115,8 +139,9 @@ export function useFilmCamera() {
   const focusCenter = () => {
     if (!activeController) return;
     Haptics.selectionAsync();
+    setBokeh({ x: 0.5, y: 0.5 });
     const center = VisionCamera.createNormalizedMeteringPoint(0.5, 0.5);
-    activeController.focusTo(center, {}).catch(() => {
+    activeController.focusTo(center, TAP_FOCUS_OPTIONS).catch(() => {
       // Devices without focus metering reject the request.
     });
   };
@@ -134,6 +159,7 @@ export function useFilmCamera() {
       effects: lastShot.effects,
       adjustments: lastShot.adjustments,
       geometry: lastShot.geometry,
+      bokeh: lastShot.bokeh,
     });
     router.push('/editor');
   };
@@ -201,5 +227,7 @@ export function useFilmCamera() {
     isSaving,
     error: capture.error?.message ?? exposure.error,
     shutterFlashStyle: shutterFlash.style,
+    flipFacing,
+    onFocusPoint,
   };
 }

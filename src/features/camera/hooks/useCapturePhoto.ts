@@ -8,6 +8,7 @@ import {
   createDefaultRecipe,
   exportPhoto,
   useEditorSettingsStore,
+  type BokehSettings,
   type EffectSelection,
 } from '@/features/photo-editor';
 import { useAddToLibrary } from '@/features/library';
@@ -23,6 +24,8 @@ type CaptureInput = {
   output: CameraPhotoOutput;
   filmId: string;
   effects: EffectSelection;
+  /** Bokeh, its focus point already turned to the saved photo's orientation (uncropped frame). */
+  bokeh: BokehSettings;
   /** White-balance fine shift, baked into the photo like the film. */
   colorShift: ColorShift;
   flashMode: FlashMode;
@@ -53,6 +56,7 @@ export function useCapturePhoto() {
       output,
       filmId,
       effects,
+      bokeh,
       colorShift,
       flashMode,
       aspect,
@@ -78,6 +82,7 @@ export function useCapturePhoto() {
         ...defaults,
         filmId,
         effects,
+        bokeh,
         adjustments: { ...defaults.adjustments, ...colorShift },
       };
       const saved = await exportPhoto({
@@ -118,6 +123,7 @@ export function useCapturePhoto() {
         effects,
         adjustments: saved.recipe.adjustments,
         geometry: saved.recipe.geometry,
+        bokeh: saved.recipe.bokeh,
         thumb: saved.thumb,
       };
     },

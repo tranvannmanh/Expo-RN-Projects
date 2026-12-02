@@ -1,15 +1,16 @@
 import type { SkImage } from '@shopify/react-native-skia';
 import { runOnRuntimeAsync } from 'react-native-worklets';
 
-import { loadImageData, saveJpegToGallery } from '../api/photo.api';
+import { loadImageData, readPhotoMeta, saveJpegToGallery } from '../api/photo.api';
 import { EXPORT_MAX_EDGE, PREVIEW_MAX_EDGE } from '../constants/editor.constants';
 import { DEFAULT_FILM_ID, getFilmPreset } from '../constants/film-presets.constants';
-import type { EditRecipe, ExportSettings, SourcePhoto } from '../types/editor.types';
+import type { EditRecipe, ExportSettings, PhotoMeta, SourcePhoto } from '../types/editor.types';
 import { isIdentityCurveSet, makeCurveLut } from './curve';
+import { buildAutoFrameText, filmEdgeName, resolveFrameText } from './frame-text';
 import { getProcessingRuntime, processPhoto } from './process-photo.worklet';
 
 /** Shown as the editing software in photo viewers. */
-const EXIF_SOFTWARE = 'Film-Photo Pro';
+const EXIF_SOFTWARE = 'F-Photo Pro';
 
 export type ExportInput = {
   photo: SourcePhoto;
@@ -58,7 +59,13 @@ export async function exportPhoto({
   if (!lut) throw new Error('Không tạo được bảng curve');
 
   const startedAt = Date.now();
+  // Frame text follows the photo's EXIF (live sensor values fill the gaps).
+  const meta: PhotoMeta =
+    recipe.frame.style === 'none' ? {} : { ...exifFallbacks, ...(await readPhotoMeta(photo.uri)) };
+  const frameText = resolveFrameText(buildAutoFrameText(meta), recipe.frame.text);
   const data = await loadImageData(photo.uri);
+  // The encoded file (several MB) and the curve table are freed as soon as the
+  // render is done, instead of whenever the GC gets to them.
   const result = await runOnRuntimeAsync(getProcessingRuntime(), processPhoto, data, {
     recipe,
     film,
@@ -69,6 +76,11 @@ export async function exportPhoto({
     quality: settings.quality,
     aspect,
     thumbMaxEdge,
+    frameText,
+    filmName: filmEdgeName(film),
+  }).finally(() => {
+    data.dispose();
+    lut.dispose();
   });
   const processedAt = Date.now();
   const uri = await saveJpegToGallery(result.jpegBase64, {

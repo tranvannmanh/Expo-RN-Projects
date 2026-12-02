@@ -12,12 +12,17 @@ import {
   ExportSheet,
   PhotoCanvas,
   ToolPanel,
+  filmEdgeName,
   getFilmPreset,
+  outputSize,
   useCropActions,
   useCurveLut,
   useEditorSharedValues,
   useEditorStore,
+  useFramePreview,
+  useFrameText,
   usePhotoImages,
+  usePhotoMeta,
 } from '@/features/photo-editor';
 import { useAddToLibrary } from '@/features/library';
 
@@ -28,6 +33,10 @@ export default function EditorScreen() {
   const filmId = useEditorStore((s) => s.recipe.filmId);
   const curves = useEditorStore((s) => s.recipe.curves);
   const effects = useEditorStore((s) => s.recipe.effects);
+  const geometry = useEditorStore((s) => s.recipe.geometry);
+  const frameSettings = useEditorStore((s) => s.recipe.frame);
+  const bokehEnabled = useEditorStore((s) => s.recipe.bokeh.enabled);
+  const setBokeh = useEditorStore((s) => s.setBokeh);
   const [exportVisible, setExportVisible] = useState(false);
   const addToLibrary = useAddToLibrary();
 
@@ -38,6 +47,15 @@ export default function EditorScreen() {
   const preview = images.data?.preview;
   const source = { width: preview?.width() ?? 1, height: preview?.height() ?? 1 };
   const cropActions = useCropActions(source, shared.geometry);
+  const meta = usePhotoMeta(photo);
+  const frameText = useFrameText(meta, frameSettings.text);
+  const frame = useFramePreview({
+    photo: outputSize(source, geometry, false),
+    frame: frameSettings,
+    text: frameText.text,
+    filmName: filmEdgeName(film),
+    disabled: !preview || tool === 'crop',
+  });
 
   if (!photo) return <Redirect href="/" />;
 
@@ -62,12 +80,17 @@ export default function EditorScreen() {
             aspect={cropActions.aspect}
             shared={shared}
             onCropCommit={cropActions.commitLive}
+            frame={frame}
+            frameStyle={frameSettings.style}
+            bokehMode={tool === 'bokeh' && bokehEnabled}
+            onBokehCommit={setBokeh}
           />
           <ToolPanel
             tool={tool}
             thumb={images.data.thumb}
             shared={shared}
             cropActions={cropActions}
+            frameAutoText={frameText.auto}
           />
         </>
       ) : (
