@@ -1,15 +1,13 @@
 import { useIsFocused, useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import * as Haptics from 'expo-haptics';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  VisionCamera,
   useOrientation,
   usePhotoOutput,
   type CameraController,
   type Point,
 } from 'react-native-vision-camera';
 
-import { useEditorStore } from '@/features/photo-editor';
+import { useLibraryPhotos } from '@/features/library';
 
 import {
   DEFAULT_ASPECT_ID as ASPECT_FULL_FRAME,
@@ -19,8 +17,8 @@ import {
   PHOTO_RESOLUTION,
   EDIT_MODE,
   getAspectOption,
-  TAP_FOCUS_OPTIONS,
 } from '../constants/camera.constants';
+import type { AfPoint } from '../lib/af-points';
 import { rotateFramePoint } from '../lib/bokeh-point';
 import { activeParams } from '../lib/exposure';
 import { bokehFocusPoint } from '../lib/film-frame';
@@ -50,12 +48,18 @@ export function useFilmCamera() {
   const facing = useCameraStore((s) => s.facing);
   const flipFacing = useCameraStore((s) => s.flipFacing);
   const lastShot = useCameraStore((s) => s.lastShot);
+  const libraryPhotos = useLibraryPhotos();
+  const latestPhoto = libraryPhotos[0] ?? null;
   const isSaving = useCameraStore((s) => s.isSaving);
   const aspect = getAspectOption(useCameraStore((s) => s.aspectId));
-  const openPhoto = useEditorStore((s) => s.openPhoto);
 
   const [controller, setController] = useState<CameraController>();
   const [panel, setPanel] = useState<CameraPanel>('film');
+  const [afPoints, setAfPoints] = useState<AfPoint[]>([]);
+  const afScannerRef = useRef<(() => AfPoint[]) | null>(null);
+  const lastFocusRef = useRef<AfPoint>({ x: 0.5, y: 0.5 });
+  /** True once the user taps a specific focus region; skips multi-point green AF squares. */
+  const manualFocusRef = useRef(false);
   const lens = useCameraLenses(facing);
   const device = lens.selected?.device;
   const activeController = controller?.device.id === device?.id ? controller : undefined;
@@ -63,6 +67,7 @@ export function useFilmCamera() {
 
   // Lens options on a logical multi-camera are zoom ratios (e.g. 0.5x = ultra-wide).
   useEffect(() => {
+    manualFocusRef.current = false;
     activeController?.setZoom(zoom).catch(() => {
       // The session may restart while switching lenses; the next start re-applies zoom.
     });
@@ -84,8 +89,19 @@ export function useFilmCamera() {
     bokehFocusPoint.setBlocking({ x: bokeh.x, y: bokeh.y });
   }, [bokeh.x, bokeh.y]);
 
-  /** Tap-to-focus also places the bokeh focus point. */
-  const onFocusPoint = (point: Point) => setBokeh({ x: point.x, y: point.y });
+  /** Tap-to-focus also places the bokeh focus point and locks out multi-point green AF squares. */
+  const onFocusPoint = (point: Point) => {
+    manualFocusRef.current = true;
+    lastFocusRef.current = { x: point.x, y: point.y };
+    setAfPoints([]);
+    setBokeh({ x: point.x, y: point.y });
+  };
+
+  /** Tapping the active white focus box returns to whole-frame AF (green squares). */
+  const onFocusReset = () => {
+    manualFocusRef.current = false;
+    lastFocusRef.current = { x: 0.5, y: 0.5 };
+  };
   const exposure = useExposureControl(activeController);
   const whiteBalanceControl = useWhiteBalance(activeController);
   const capture = useCapturePhoto();
@@ -114,8 +130,13 @@ export function useFilmCamera() {
     return (exposure.isManual ? state.manualExposure?.iso : state.reading?.iso) ?? 0;
   };
 
+  const endHalfPress = () => {
+    setAfPoints([]);
+  };
+
   const shoot = () => {
     if (capture.isPending) return;
+    setAfPoints([]);
     shutterFlash.fire();
     capture.mutate({
       output: photoOutput,
@@ -135,33 +156,27 @@ export function useFilmCamera() {
 
   const selfTimer = useSelfTimer(shoot, isActive);
 
-  /** Half-press: refocus and re-meter on the center, like a camera's AF-ON. */
-  const focusCenter = () => {
-    if (!activeController) return;
-    Haptics.selectionAsync();
-    setBokeh({ x: 0.5, y: 0.5 });
-    const center = VisionCamera.createNormalizedMeteringPoint(0.5, 0.5);
-    activeController.focusTo(center, TAP_FOCUS_OPTIONS).catch(() => {
-      // Devices without focus metering reject the request.
-    });
+  /**
+   * Half-press (Xperia hardware key or touch on-screen shutter): shows the
+   * pre-scanned green AF cluster immediately (0ms) without pulling focus to
+   * center. Skipped when the user has already tapped a manual focus region.
+   */
+  const startHalfPress = () => {
+    if (manualFocusRef.current) return;
+    const detected = afScannerRef.current?.() ?? [];
+    setAfPoints(detected.length > 0 ? detected : [lastFocusRef.current]);
   };
 
   useHardwareShutter({
     enabled: isActive && Boolean(device),
-    onHalfPress: focusCenter,
+    onHalfPress: startHalfPress,
+    onHalfPressRelease: endHalfPress,
     onShutter: selfTimer.trigger,
   });
 
   const openLastShot = () => {
-    if (!lastShot) return;
-    openPhoto(lastShot.photo, {
-      filmId: lastShot.filmId,
-      effects: lastShot.effects,
-      adjustments: lastShot.adjustments,
-      geometry: lastShot.geometry,
-      bokeh: lastShot.bokeh,
-    });
-    router.push('/editor');
+    if (!latestPhoto) return;
+    router.push({ pathname: '/album/[id]', params: { id: latestPhoto.id } });
   };
 
   /**
@@ -222,6 +237,7 @@ export function useFilmCamera() {
     timerRemaining: selfTimer.remaining,
     openLastShot,
     lastShot,
+    latestPhotoUri: latestPhoto?.uri ?? null,
     /** The sensor is capturing (saving is reported separately). */
     isCapturing: capture.isPending && !isSaving,
     isSaving,
@@ -229,5 +245,10 @@ export function useFilmCamera() {
     shutterFlashStyle: shutterFlash.style,
     flipFacing,
     onFocusPoint,
+    onFocusReset,
+    afPoints,
+    afScannerRef,
+    startHalfPress,
+    endHalfPress,
   };
 }

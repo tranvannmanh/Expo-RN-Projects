@@ -19,13 +19,6 @@ export type HeaderCutout =
 
 const FULL: HeaderCutout = { kind: 'full' };
 
-/**
- * Held sideways, SS / ISO sit in the header only when it spans the full width;
- * next to a punch-hole there is no room, so they stay in the viewfinder strip.
- */
-export const shutterIsoInHeader = (isLandscape: boolean, cutout: HeaderCutout) =>
-  isLandscape && cutout.kind !== 'split';
-
 export function useHeaderCutout(): HeaderCutout {
   const { width } = useWindowDimensions();
   const [layout, setLayout] = useState<HeaderCutout>(FULL);

@@ -34,18 +34,13 @@ export function LensSelector({ lenses, selectedId, onSelect }: LensSelectorProps
   );
 }
 
-const SIZE = CameraLayout.lensButtonSize;
+const SIZE = CameraLayout.pillHeight;
 
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
-    alignSelf: 'center',
-    // Sits above the exposure info strip.
-    marginBottom: Spacing.six,
-    gap: Spacing.two,
-    padding: Spacing.one,
-    borderRadius: Radius.pill,
-    backgroundColor: EditorColors.overlay,
+    alignItems: 'center',
+    gap: Spacing.one,
   },
   lens: {
     minWidth: SIZE,

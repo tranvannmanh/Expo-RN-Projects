@@ -34,7 +34,7 @@ export function ExposureValueButton({
       accessibilityHint={editable ? undefined : 'Chuyển sang chế độ cho phép chỉnh'}
       style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
       <ThemedText
-        type={variant === 'header' ? 'smallBold' : 'default'}
+        type={variant === 'header' ? 'smallBold' : 'small'}
         style={editable ? styles.value : styles.valueAuto}>
         {text}
       </ThemedText>
@@ -44,7 +44,7 @@ export function ExposureValueButton({
 
 const styles = StyleSheet.create({
   button: {
-    paddingHorizontal: Spacing.two,
+    paddingHorizontal: Spacing.one + Spacing.half,
     paddingVertical: Spacing.one,
   },
   value: {

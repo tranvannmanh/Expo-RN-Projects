@@ -20,6 +20,8 @@ import {
 import { previewGainEv } from '../lib/film-frame';
 import {
   evStops,
+  formatIso,
+  formatShutter,
   isoForShutter,
   isoStops,
   nearest,
@@ -45,7 +47,9 @@ type Target =
 export function useExposureControl(controller: CameraController | undefined) {
   const mode = useCameraStore((s) => s.mode);
   const exposure = useCameraStore((s) => s.exposure);
-  const metered = useCameraStore((s) => s.metered);
+  // Only subscribe to `metered` in S / M where it drives target exposure; subscribing in
+  // AUTO / P would re-render the entire camera screen on every exposure poll.
+  const metered = useCameraStore((s) => (s.mode === 's' || s.mode === 'm' ? s.metered : null));
   const setModeInStore = useCameraStore((s) => s.setMode);
   const setExposure = useCameraStore((s) => s.setExposure);
   const setReading = useCameraStore((s) => s.setReading);
@@ -95,9 +99,28 @@ export function useExposureControl(controller: CameraController | undefined) {
     const id = setInterval(() => {
       const reading = readExposure(controller);
       if (!reading) return;
-      setReading(reading);
+      const state = useCameraStore.getState();
+      const prevReading = state.reading;
+      if (
+        !prevReading ||
+        formatShutter(reading.duration) !== formatShutter(prevReading.duration) ||
+        formatIso(reading.iso) !== formatIso(prevReading.iso)
+      ) {
+        setReading(reading);
+      }
       // The S / M reference is the neutral metering: remove the EV the user dialed in AUTO / P.
-      if (!isManual) setMetered({ ...reading, iso: reading.iso * 2 ** -appliedBias });
+      if (!isManual) {
+        const nextIso = reading.iso * 2 ** -appliedBias;
+        const prevMetered = state.metered;
+        if (
+          !prevMetered ||
+          Math.abs(reading.duration - prevMetered.duration) / Math.max(prevMetered.duration, 1e-6) >
+            0.05 ||
+          Math.abs(nextIso - prevMetered.iso) / Math.max(prevMetered.iso, 1) > 0.05
+        ) {
+          setMetered({ ...reading, iso: nextIso });
+        }
+      }
     }, EXPOSURE_POLL_MS);
     return () => clearInterval(id);
   }, [controller, isManual, appliedBias, setReading, setMetered]);

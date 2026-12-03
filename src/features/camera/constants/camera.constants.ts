@@ -2,6 +2,7 @@ import * as Device from 'expo-device';
 import { Dimensions } from 'react-native';
 import {
   CommonResolutions,
+  type Constraint,
   type FocusOptions,
   type TargetVideoPixelFormat,
 } from 'react-native-vision-camera';
@@ -42,10 +43,11 @@ export const PERF_TOOLS_ENABLED = __DEV__;
 
 /**
  * Viewfinder frames are shaded, copied to the CPU and re-uploaded every frame,
- * so their size drives heat and battery. 720 px wide is sharp enough for the
- * viewfinder; the saved photo always uses the full sensor resolution.
+ * so their size drives heat and battery. 540 px wide stays crisp on a phone
+ * viewfinder while cutting pixel shading & GPU↔CPU memory copy by ~44% vs 720p;
+ * the saved photo always uses the full sensor resolution (`PHOTO_RESOLUTION`).
  */
-const PREVIEW_MAX_SHORT_EDGE = 720;
+const PREVIEW_MAX_SHORT_EDGE = 540;
 const previewShortEdge = Math.min(
   PREVIEW_MAX_SHORT_EDGE,
   Math.round(Dimensions.get('screen').width * Dimensions.get('screen').scale),
@@ -54,6 +56,10 @@ export const PREVIEW_RESOLUTION = {
   width: previewShortEdge,
   height: Math.round((previewShortEdge * 4) / 3),
 };
+/** Cap sensor streaming to 30 fps so high-refresh phones don't run the ISP at 60 fps. */
+export const PREVIEW_CONSTRAINTS: Constraint[] = [{ fps: 30 }];
+/** Minimum interval (ms) between shaded viewfinder frames (~24 fps) to reduce GPU/CPU heat. */
+export const PREVIEW_MIN_FRAME_MS = 40;
 /**
  * Tap / half-press focus. VisionCamera's default `autoResetAfter: 5` hands focus
  * back to whole-frame continuous AF after 5 s, which then refocuses on whatever
@@ -239,9 +245,9 @@ export const EV_LIMIT = 3;
 export const DEFAULT_EXPOSURE: ExposureSettings = { iso: 100, shutter: 1 / 125, ev: 0 };
 
 /** How often the live ISO / shutter readout refreshes (ms). */
-export const EXPOSURE_POLL_MS = 400;
+export const EXPOSURE_POLL_MS = 750;
 /** How often the camera view is checked for a re-created controller. */
-export const CONTROLLER_SYNC_MS = 500;
+export const CONTROLLER_SYNC_MS = 1500;
 /** Time auto-exposure needs to settle before a meter reading (ms). */
 export const METER_SETTLE_MS = 600;
 /** Delay before re-applying exposure that a still-opening camera rejected. */

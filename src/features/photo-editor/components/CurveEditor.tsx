@@ -96,10 +96,9 @@ export function CurveEditor() {
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
     alignItems: 'center',
     gap: Spacing.two,
-    paddingTop: Spacing.two,
+    paddingVertical: Spacing.two,
   },
   channels: {
     flexDirection: 'row',

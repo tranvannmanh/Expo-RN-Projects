@@ -1,5 +1,6 @@
 export { PhotoGrid } from './components/PhotoGrid';
 export { RecentPhotos } from './components/RecentPhotos';
+export { ZoomablePhoto } from './components/ZoomablePhoto';
 export { ORIGIN_LABELS } from './constants/library.constants';
 export { useAddToLibrary } from './hooks/useAddToLibrary';
 export { useImportPhotos } from './hooks/useImportPhotos';

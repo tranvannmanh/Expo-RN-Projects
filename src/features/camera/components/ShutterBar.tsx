@@ -1,4 +1,5 @@
 import { Canvas, Image } from '@shopify/react-native-skia';
+import { Image as ExpoImage } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
@@ -12,6 +13,7 @@ import type { CapturedShot } from '../types/camera.types';
 
 type ShutterBarProps = {
   lastShot: CapturedShot | null;
+  latestPhotoUri: string | null;
   isCapturing: boolean;
   /** The last photo is being processed / saved: spinner over the thumbnail. */
   isSaving: boolean;
@@ -22,6 +24,9 @@ type ShutterBarProps = {
   onFn: () => void;
   onFlip: () => void;
   onShoot: () => void;
+  /** Press-and-hold shutter acts like a half-press (focus + AF confirmation). */
+  onHalfPressStart: () => void;
+  onHalfPressEnd: () => void;
   onOpenLastShot: () => void;
 };
 
@@ -29,6 +34,7 @@ const THUMB = CameraLayout.thumbSize;
 
 export function ShutterBar({
   lastShot,
+  latestPhotoUri,
   isCapturing,
   isSaving,
   disabled,
@@ -36,21 +42,26 @@ export function ShutterBar({
   onFn,
   onFlip,
   onShoot,
+  onHalfPressStart,
+  onHalfPressEnd,
   onOpenLastShot,
 }: ShutterBarProps) {
   const thumb = lastShot?.thumb;
+  const hasPhoto = Boolean(thumb || latestPhotoUri);
 
   return (
     <View style={styles.bar}>
       <View style={styles.left}>
         <Pressable
           onPress={onOpenLastShot}
-          disabled={!lastShot || isSaving}
+          disabled={!hasPhoto || isSaving}
           style={({ pressed }) => [styles.thumb, pressed && styles.pressed]}>
           {thumb ? (
             <Canvas style={styles.thumbCanvas}>
               <Image image={thumb} x={0} y={0} width={THUMB} height={THUMB} fit="cover" />
             </Canvas>
+          ) : latestPhotoUri ? (
+            <ExpoImage source={{ uri: latestPhotoUri }} style={styles.thumbCanvas} contentFit="cover" />
           ) : null}
           {isSaving ? (
             <View style={styles.thumbSaving}>
@@ -59,25 +70,29 @@ export function ShutterBar({
           ) : null}
         </Pressable>
 
-        <Pressable
-          onPress={onFlip}
-          disabled={isCapturing || disabled}
-          accessibilityLabel="Đổi camera trước/sau"
-          style={({ pressed }) => [
-            styles.flip,
-            disabled && styles.disabled,
-            pressed && styles.pressed,
-          ]}>
-          <SymbolView
-            name={{ android: 'flip_camera_android', ios: 'arrow.triangle.2.circlepath.camera' }}
-            size={EditorLayout.iconSize}
-            tintColor={EditorColors.text}
-          />
-        </Pressable>
+        <View style={styles.flipSlot}>
+          <Pressable
+            onPress={onFlip}
+            disabled={isCapturing || disabled}
+            accessibilityLabel="Đổi camera trước/sau"
+            style={({ pressed }) => [
+              styles.flip,
+              disabled && styles.disabled,
+              pressed && styles.pressed,
+            ]}>
+            <SymbolView
+              name={{ android: 'flip_camera_android', ios: 'arrow.triangle.2.circlepath.camera' }}
+              size={EditorLayout.iconSize}
+              tintColor={EditorColors.text}
+            />
+          </Pressable>
+        </View>
       </View>
 
       <Pressable
         onPress={onShoot}
+        onPressIn={onHalfPressStart}
+        onPressOut={onHalfPressEnd}
         disabled={isCapturing || disabled}
         style={({ pressed }) => [
           styles.shutter,
@@ -106,15 +121,22 @@ const styles = StyleSheet.create({
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: Spacing.four,
+    justifyContent: 'center',
     paddingVertical: Spacing.three,
   },
   left: {
-    flex: 1,
+    position: 'absolute',
+    left: 0,
+    width: '50%',
+    paddingLeft: Spacing.four,
+    paddingRight: CameraLayout.shutterSize / 2,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingRight: Spacing.four,
+  },
+  flipSlot: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   flip: {
     width: CameraLayout.lensButtonSize,
@@ -168,7 +190,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   side: {
-    flex: 1,
+    position: 'absolute',
+    right: Spacing.four,
     alignItems: 'flex-end',
   },
   fn: {

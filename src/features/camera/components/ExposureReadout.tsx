@@ -1,41 +1,46 @@
 import { useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
-import { EditorColors } from '@/constants/theme';
+import { EditorColors, Spacing } from '@/constants/theme';
 
 import { useDeviceRotation } from '../hooks/useDeviceRotation';
 import { useExposureDisplay } from '../hooks/useExposureDisplay';
-import { shutterIsoInHeader, useHeaderCutout } from '../hooks/useHeaderCutout';
 import { activeParams } from '../lib/exposure';
 import { useCameraStore } from '../store/camera.store';
-import type { ExposureParam } from '../types/camera.types';
+import type { ExposureParam, LensOption } from '../types/camera.types';
 import { ExposureValueButton } from './ExposureValueButton';
+import { LensSelector } from './LensSelector';
 
 type ExposureReadoutProps = {
   /** The lens really runs S / M manually (false on lenses without manual control). */
   isManual: boolean;
   onEditExposure: (param: ExposureParam) => void;
+  lenses: LensOption[];
+  selectedLensId: string | null;
+  onSelectLens: (lensId: string) => void;
 };
 
 /**
- * Sony-style info strip along the bottom edge of the viewfinder (moves to the
- * left or right edge when the phone is held sideways so it stays at the bottom
- * of the rotated frame and reads upright). Shutter / ISO move to the header when
- * it has room for them; EV shows only where it can be set (not in M).
+ * Viewfinder bottom bar: lens switcher and shutter / EV / ISO readout.
+ * - Portrait: lenses on the left, exposure values on the right.
+ * - Landscape: moves to the physical bottom edge, with exposure on the left
+ *   and lenses on the right.
  */
-export function ExposureReadout({ isManual, onEditExposure }: ExposureReadoutProps) {
+export function ExposureReadout({
+  isManual,
+  onEditExposure,
+  lenses,
+  selectedLensId,
+  onSelectLens,
+}: ExposureReadoutProps) {
   const display = useExposureDisplay();
   const mode = useCameraStore((s) => s.mode);
-  const cutout = useHeaderCutout();
   const { orientation } = useDeviceRotation();
   const isLandscape = orientation === 'left' || orientation === 'right';
-  const showShutterIso = !shutterIsoInHeader(isLandscape, cutout);
   const params = activeParams(mode, isManual);
   const showEv = params.includes('ev');
   const [areaHeight, setAreaHeight] = useState(0);
   const [barHeight, setBarHeight] = useState(0);
-
-  if (!showShutterIso && !showEv) return null;
 
   const onAreaLayout = (e: LayoutChangeEvent) => setAreaHeight(e.nativeEvent.layout.height);
   const onBarLayout = (e: LayoutChangeEvent) => setBarHeight(e.nativeEvent.layout.height);
@@ -54,33 +59,50 @@ export function ExposureReadout({ isManual, onEditExposure }: ExposureReadoutPro
       }
     : styles.bottom;
 
+  const hasLenses = lenses.length >= 2;
+
+  const lensGroup = hasLenses ? (
+    <View style={styles.group}>
+      <LensSelector lenses={lenses} selectedId={selectedLensId} onSelect={onSelectLens} />
+    </View>
+  ) : null;
+
+  const exposureItems = (
+    <>
+      <ExposureValueButton
+        param="shutter"
+        text={display.shutter}
+        editable={params.includes('shutter')}
+        variant="strip"
+        onEdit={onEditExposure}
+      />
+      {showEv ? (
+        <ExposureValueButton param="ev" text={display.ev} editable variant="strip" onEdit={onEditExposure} />
+      ) : null}
+      <ExposureValueButton
+        param="iso"
+        text={display.iso}
+        editable={params.includes('iso')}
+        variant="strip"
+        onEdit={onEditExposure}
+      />
+    </>
+  );
+
   return (
     <View style={styles.container} onLayout={onAreaLayout} pointerEvents="box-none">
       <View
         onLayout={onBarLayout}
-        style={[styles.bar, sideStyle, !ready && styles.hidden]}
+        style={[styles.bar, !hasLenses && styles.barEven, sideStyle, !ready && styles.hidden]}
         pointerEvents="box-none">
-        {showShutterIso ? (
-          <ExposureValueButton
-            param="shutter"
-            text={display.shutter}
-            editable={params.includes('shutter')}
-            variant="strip"
-            onEdit={onEditExposure}
-          />
-        ) : null}
-        {showEv ? (
-          <ExposureValueButton param="ev" text={display.ev} editable variant="strip" onEdit={onEditExposure} />
-        ) : null}
-        {showShutterIso ? (
-          <ExposureValueButton
-            param="iso"
-            text={display.iso}
-            editable={params.includes('iso')}
-            variant="strip"
-            onEdit={onEditExposure}
-          />
-        ) : null}
+        {hasLenses ? (
+          <>
+            {isLandscape ? <View style={styles.group}>{exposureItems}</View> : lensGroup}
+            {isLandscape ? lensGroup : <View style={styles.group}>{exposureItems}</View>}
+          </>
+        ) : (
+          exposureItems
+        )}
       </View>
     </View>
   );
@@ -93,8 +115,18 @@ const styles = StyleSheet.create({
   bar: {
     position: 'absolute',
     flexDirection: 'row',
-    justifyContent: 'space-evenly',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.two,
+    paddingVertical: Spacing.half,
     backgroundColor: EditorColors.overlay,
+  },
+  barEven: {
+    justifyContent: 'space-evenly',
+  },
+  group: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   bottom: {
     left: 0,

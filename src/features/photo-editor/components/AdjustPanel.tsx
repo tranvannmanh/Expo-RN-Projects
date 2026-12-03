@@ -40,7 +40,7 @@ export function AdjustPanel({ adjustments }: AdjustPanelProps) {
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
+    maxHeight: '100%',
   },
   groups: {
     flexDirection: 'row',

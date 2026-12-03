@@ -1,12 +1,25 @@
-import { Image } from 'expo-image';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Alert, StyleSheet, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import {
+  Alert,
+  FlatList,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { EditorColors, Spacing } from '@/constants/theme';
-import { ORIGIN_LABELS, useLibraryPhoto, usePhotoActions } from '@/features/library';
+import {
+  ORIGIN_LABELS,
+  ZoomablePhoto,
+  useLibraryPhotos,
+  usePhotoActions,
+} from '@/features/library';
 import {
   EditorLayout,
   IconButton,
@@ -21,8 +34,18 @@ const formatDate = (ms: number) =>
 
 export default function PhotoDetailScreen() {
   const router = useRouter();
+  const { width } = useWindowDimensions();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const photo = useLibraryPhoto(id);
+  // Newest first: swiping left reveals earlier shots.
+  const photos = useLibraryPhotos();
+  const initialIndex = useMemo(() => {
+    const idx = photos.findIndex((p) => p.id === id);
+    return idx >= 0 ? idx : 0;
+  }, [photos, id]);
+  const [index, setIndex] = useState(initialIndex);
+  const [isZoomed, setIsZoomed] = useState(false);
+  const currentIndex = Math.min(index, Math.max(0, photos.length - 1));
+  const photo = photos[currentIndex];
   const actions = usePhotoActions(photo);
   const openPhoto = useEditorStore((s) => s.openPhoto);
 
@@ -44,11 +67,21 @@ export default function PhotoDetailScreen() {
         text: 'Xóa',
         style: 'destructive',
         onPress: () => {
+          const isLast = photos.length <= 1;
           actions.remove();
-          router.back();
+          if (isLast) router.back();
         },
       },
     ]);
+
+  const onMomentumScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    if (width <= 0) return;
+    const next = Math.round(e.nativeEvent.contentOffset.x / width);
+    if (next >= 0 && next < photos.length) {
+      setIndex(next);
+      setIsZoomed(false);
+    }
+  };
 
   const film = photo.filmId === 'none' ? null : getFilmPreset(photo.filmId).name;
   const info = [
@@ -70,7 +103,30 @@ export default function PhotoDetailScreen() {
         </ThemedText>
       </View>
 
-      <Image source={{ uri: photo.uri }} style={styles.image} contentFit="contain" />
+      <FlatList
+        horizontal
+        pagingEnabled
+        scrollEnabled={!isZoomed}
+        data={photos}
+        keyExtractor={(item) => item.id}
+        initialScrollIndex={initialIndex}
+        getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
+        showsHorizontalScrollIndicator={false}
+        onMomentumScrollEnd={onMomentumScrollEnd}
+        windowSize={3}
+        initialNumToRender={1}
+        maxToRenderPerBatch={2}
+        renderItem={({ item, index: itemIndex }) => (
+          <ZoomablePhoto
+            uri={item.uri}
+            photoWidth={item.width}
+            photoHeight={item.height}
+            pageWidth={width}
+            isActive={itemIndex === currentIndex}
+            onZoomChange={setIsZoomed}
+          />
+        )}
+      />
 
       {actions.error ? (
         <ThemedText type="small" style={styles.error}>
@@ -107,9 +163,6 @@ const styles = StyleSheet.create({
   info: {
     flex: 1,
     color: EditorColors.textMuted,
-  },
-  image: {
-    flex: 1,
   },
   error: {
     color: EditorColors.danger,

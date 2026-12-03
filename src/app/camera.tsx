@@ -12,7 +12,6 @@ import {
   CameraPermissionView,
   ExposureReadout,
   FilmCameraView,
-  LensSelector,
   LongExposureOverlay,
   PERF_TOOLS_ENABLED,
   PerfHud,
@@ -58,10 +57,18 @@ export default function CameraScreen() {
         isActive={cam.isActive}
         shutterFlashStyle={cam.shutterFlashStyle}
         onController={cam.onController}
-        onFocusPoint={cam.onFocusPoint}>
+        onFocusPoint={cam.onFocusPoint}
+        onFocusReset={cam.onFocusReset}
+        afPoints={cam.afPoints}
+        afScannerRef={cam.afScannerRef}>
         {showGrid ? <ViewfinderGrid /> : null}
-        <LensSelector lenses={cam.lenses} selectedId={cam.lensId} onSelect={cam.selectLens} />
-        <ExposureReadout isManual={exposure.isManual} onEditExposure={cam.editExposure} />
+        <ExposureReadout
+          isManual={exposure.isManual}
+          onEditExposure={cam.editExposure}
+          lenses={cam.lenses}
+          selectedLensId={cam.lensId}
+          onSelectLens={cam.selectLens}
+        />
         {PERF_TOOLS_ENABLED ? <PerfHud /> : null}
         <LongExposureOverlay />
         <SelfTimerOverlay remaining={cam.timerRemaining} />
@@ -75,11 +82,9 @@ export default function CameraScreen() {
     <SafeAreaView style={styles.screen} edges={['bottom']}>
       <StatusBar style="light" />
       <CameraHeader
-        isManual={exposure.isManual}
         flashBlockedReason={cam.flashBlockedReason}
         onClose={() => router.back()}
         onPanel={cam.setPanel}
-        onEditExposure={cam.editExposure}
       />
       <View style={styles.preview}>{renderPreview()}</View>
       {cam.error ? (
@@ -103,6 +108,7 @@ export default function CameraScreen() {
       />
       <ShutterBar
         lastShot={cam.lastShot}
+        latestPhotoUri={cam.latestPhotoUri}
         isCapturing={cam.isCapturing}
         isSaving={cam.isSaving}
         disabled={!permission.hasPermission || !cam.device}
@@ -110,6 +116,8 @@ export default function CameraScreen() {
         onFn={cam.toggleFn}
         onFlip={cam.flipFacing}
         onShoot={cam.shoot}
+        onHalfPressStart={cam.startHalfPress}
+        onHalfPressEnd={cam.endHalfPress}
         onOpenLastShot={cam.openLastShot}
       />
     </SafeAreaView>

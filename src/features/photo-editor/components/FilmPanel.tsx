@@ -33,8 +33,7 @@ export function FilmPanel({ thumb, adjustments }: FilmPanelProps) {
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
-    justifyContent: 'center',
+    paddingVertical: Spacing.three,
     gap: Spacing.three,
   },
   strength: {

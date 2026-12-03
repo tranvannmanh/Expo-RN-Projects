@@ -64,8 +64,8 @@ export function CropPanel({ geometry, actions }: CropPanelProps) {
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
-    justifyContent: 'space-evenly',
+    paddingVertical: Spacing.two,
+    gap: Spacing.two,
   },
   aspectScroll: {
     flexGrow: 0,

@@ -13,7 +13,7 @@ import {
   type FilmPreset,
 } from '@/features/photo-editor';
 
-import { PERF_TOOLS_ENABLED } from '../constants/camera.constants';
+import { PERF_TOOLS_ENABLED, PREVIEW_MIN_FRAME_MS } from '../constants/camera.constants';
 import type { ColorShift } from './white-balance';
 
 /**
@@ -30,6 +30,9 @@ export const previewGainEv = createSynchronizable(0);
  * moves it without rebuilding the frame renderer.
  */
 export const bokehFocusPoint = createSynchronizable({ x: 0.5, y: 0.5 });
+
+/** Timestamp (ms) of the last shaded viewfinder frame, used to throttle preview FPS. */
+const lastPreviewRenderMs = createSynchronizable(0);
 
 export type FrameRenderer = (
   frame: Frame,
@@ -57,11 +60,21 @@ export function createFilmFrameRenderer(
     effects,
     bokeh,
   });
+  const baseFlat = flattenUniforms(base);
+  const baseExposure = base.exposure;
+  const bokehCenterIndex = baseFlat.length - 5;
   const hasBokeh = bokeh.enabled;
 
   return (frame, render) => {
     'worklet';
-    const startedAt = PERF_TOOLS_ENABLED ? performance.now() : 0;
+    const now = performance.now();
+    if (now - lastPreviewRenderMs.getBlocking() < PREVIEW_MIN_FRAME_MS) {
+      frame.dispose();
+      return;
+    }
+    lastPreviewRenderMs.setBlocking(now);
+
+    const startedAt = PERF_TOOLS_ENABLED ? now : 0;
     render(({ canvas, frameTexture }) => {
       const width = frameTexture.width();
       const height = frameTexture.height();
@@ -77,19 +90,21 @@ export function createFilmFrameRenderer(
         FilterMode.Linear,
         MipmapMode.None,
       );
-      const focus = hasBokeh ? bokehFocusPoint.getBlocking() : null;
-      const uniforms = flattenUniforms({
-        ...base,
-        exposure: base.exposure + previewGainEv.getBlocking(),
-        outSize: [width, height],
-        bokehCenter: focus ? [focus.x, focus.y] : base.bokehCenter,
-      });
+      const uniforms = baseFlat.slice();
+      uniforms[0] = width;
+      uniforms[1] = height;
+      uniforms[3] = baseExposure + previewGainEv.getBlocking();
+      if (hasBokeh) {
+        const focus = bokehFocusPoint.getBlocking();
+        uniforms[bokehCenterIndex] = focus.x;
+        uniforms[bokehCenterIndex + 1] = focus.y;
+      }
       const shader = photoEffect.makeShaderWithChildren(uniforms, [image, curves]);
       const paint = Skia.Paint();
       paint.setShader(shader);
       canvas.drawRect(Skia.XYWHRect(0, 0, width, height), paint);
       // Free the native objects now: the camera runtime's GC runs too rarely to
-      // keep up with 30 allocations a second, so memory (and heat) would build up.
+      // keep up with 24+ allocations a second, so memory (and heat) would build up.
       paint.dispose();
       shader.dispose();
       curves.dispose();

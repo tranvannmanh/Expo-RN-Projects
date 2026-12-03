@@ -55,7 +55,7 @@ export function ToolPanel({ tool, thumb, shared, cropActions, frameAutoText }: T
 
 const styles = StyleSheet.create({
   panel: {
-    height: EditorLayout.panelHeight,
+    maxHeight: EditorLayout.panelHeight,
     backgroundColor: EditorColors.background,
   },
 });
