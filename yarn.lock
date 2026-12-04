@@ -1013,6 +1013,17 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@expo/env@npm:~2.3.1":
+  version: 2.3.1
+  resolution: "@expo/env@npm:2.3.1"
+  dependencies:
+    chalk: "npm:^4.0.0"
+    debug: "npm:^4.3.4"
+    getenv: "npm:^2.0.0"
+  checksum: 10c0/59461d681290f68700174836e39e40692dfaca99d6d2063c04b3d673dd892c8fa77890b7b193bcd3c91c3ca9f65ec67909d3891d8d480e52af13757f82c9093b
+  languageName: node
+  linkType: hard
+
 "@expo/expo-modules-macros-plugin@npm:0.2.2":
   version: 0.2.2
   resolution: "@expo/expo-modules-macros-plugin@npm:0.2.2"
@@ -1345,6 +1356,17 @@ __metadata:
     react-native-worklets:
       optional: true
   checksum: 10c0/150d08ff09e00fdd03b44f39474b5ee60a1b45c1696268f492ed4173fe875b87323f71234ed09be686de7df3555e336ea2fe71c5377aa837ed8ff66dd0fc5554
+  languageName: node
+  linkType: hard
+
+"@expo/vector-icons@npm:^15.0.2":
+  version: 15.1.1
+  resolution: "@expo/vector-icons@npm:15.1.1"
+  peerDependencies:
+    expo-font: ">=14.0.4"
+    react: "*"
+    react-native: "*"
+  checksum: 10c0/fdd50c90484934204b90d345904fa69ca788a5de704d62b3cb580c52aa4cf4bffe1c05c509d043cf2b6842f1bdad6b78585524f3c6ae5f77e36385d83c0aa577
   languageName: node
   linkType: hard
 
@@ -2991,6 +3013,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"expo-application@npm:~56.0.3":
+  version: 56.0.3
+  resolution: "expo-application@npm:56.0.3"
+  peerDependencies:
+    expo: "*"
+  checksum: 10c0/868d40fcbaa7618beb088c72480286ce0a10f8cc80292f8fe56897249e411d63c19141041a88724473bbdf415fae694ac3327d7b669cf82997c2762f668403a1
+  languageName: node
+  linkType: hard
+
 "expo-asset@npm:~56.0.17":
   version: 56.0.17
   resolution: "expo-asset@npm:56.0.17"
@@ -3005,6 +3036,23 @@ __metadata:
   languageName: node
   linkType: hard
 
+"expo-auth-session@npm:~56.0.20":
+  version: 56.0.20
+  resolution: "expo-auth-session@npm:56.0.20"
+  dependencies:
+    expo-application: "npm:~56.0.3"
+    expo-constants: "npm:~56.0.27"
+    expo-crypto: "npm:~56.0.5"
+    expo-linking: "npm:~56.0.19"
+    expo-web-browser: "npm:~56.0.6"
+    invariant: "npm:^2.2.4"
+  peerDependencies:
+    react: "*"
+    react-native: "*"
+  checksum: 10c0/e2b0f7942ab6be2af247f533dc36e21fa558e1ca6cd5f0d3456b9aa61d47f35c9d9407feeee8dfbdcab86daf1ed4be723c8b500bb231b36dc38e29fdfc2f6a84
+  languageName: node
+  linkType: hard
+
 "expo-constants@npm:~56.0.18":
   version: 56.0.18
   resolution: "expo-constants@npm:56.0.18"
@@ -3014,6 +3062,27 @@ __metadata:
     expo: "*"
     react-native: "*"
   checksum: 10c0/4a8c35f4eeeb078c0feb3d5b55da403ef1d151a35b9b3a4e17505cedfb7ddd78cc02d670ebc5b7c9fb11d42052fd1b0c143cd0a652d22fa6a3730685b19ca0b2
+  languageName: node
+  linkType: hard
+
+"expo-constants@npm:~56.0.27":
+  version: 56.0.27
+  resolution: "expo-constants@npm:56.0.27"
+  dependencies:
+    "@expo/env": "npm:~2.3.1"
+  peerDependencies:
+    expo: "*"
+    react-native: "*"
+  checksum: 10c0/f20cebdda896ad49b7a64c78d4a0f7b38dfbd46bda03852615de15b09aef54246bc5582374c7caf3ec4adff9bb3d5d4c078b2c5169bae9392b43de7b01981ae1
+  languageName: node
+  linkType: hard
+
+"expo-crypto@npm:~56.0.5":
+  version: 56.0.5
+  resolution: "expo-crypto@npm:56.0.5"
+  peerDependencies:
+    expo: "*"
+  checksum: 10c0/8d30889277cf308ac66bd9b14b9ffecb9ea73b44913848bfd776b6adf6bfca9b9cca86b79dd1ceb8dcf6c798dc0c56269cbeda528db00dfbd8eef2469bbf2bbc
   languageName: node
   linkType: hard
 
@@ -3099,6 +3168,19 @@ __metadata:
     react: "*"
     react-native: "*"
   checksum: 10c0/d623deb203407492c7c8380a2472a4ce54803846a793cdb15915a9f59e170e714a5348d326851eb3c3c904c91e706110b1e9fdea07f2e4292826de8106921981
+  languageName: node
+  linkType: hard
+
+"expo-linking@npm:~56.0.19":
+  version: 56.0.19
+  resolution: "expo-linking@npm:56.0.19"
+  dependencies:
+    expo-constants: "npm:~56.0.27"
+    invariant: "npm:^2.2.4"
+  peerDependencies:
+    react: "*"
+    react-native: "*"
+  checksum: 10c0/9bff0a5ef7d42e5a56c2a877a6445ab6f76132fe287c1c5a2487a94efe0398103cd707d3dc3660f36d7cba1a73753dcb2ecc5a7d8a7adf223f40b52d9e651c73
   languageName: node
   linkType: hard
 
@@ -3272,6 +3354,17 @@ __metadata:
   languageName: node
   linkType: hard
 
+"expo-video@npm:~56.1.4":
+  version: 56.1.4
+  resolution: "expo-video@npm:56.1.4"
+  peerDependencies:
+    expo: "*"
+    react: "*"
+    react-native: "*"
+  checksum: 10c0/30040e549c250dcfc6cc546d3292e89f19e56808803829afa213406110dcb8ec12d37f1092b65174becbee3fec1b5f85dac26a59d7a81b2609e22ba7a1fa71ea
+  languageName: node
+  linkType: hard
+
 "expo-web-browser@npm:~56.0.5":
   version: 56.0.5
   resolution: "expo-web-browser@npm:56.0.5"
@@ -3279,6 +3372,16 @@ __metadata:
     expo: "*"
     react-native: "*"
   checksum: 10c0/6e02ae94359c945fe04ad48c4af46439257f455c00e6bd636d3ec886f4401e0b53a642b93f2d214606b6a63f2884f4817253a145e2f0a8263790b8c91d15542b
+  languageName: node
+  linkType: hard
+
+"expo-web-browser@npm:~56.0.6":
+  version: 56.0.6
+  resolution: "expo-web-browser@npm:56.0.6"
+  peerDependencies:
+    expo: "*"
+    react-native: "*"
+  checksum: 10c0/251b625d9b14a44d0caa7b66a3d9f55b979f9e8c832856748f291385ae15a4c38b6cb95b9295638d21e7259bad8c0b7b6b35f085313772e658eb32fa089f5285
   languageName: node
   linkType: hard
 
@@ -3665,7 +3768,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"invariant@npm:^2.2.4":
+"invariant@npm:2.2.4, invariant@npm:^2.2.4":
   version: 2.2.4
   resolution: "invariant@npm:2.2.4"
   dependencies:
@@ -4611,11 +4714,14 @@ __metadata:
   resolution: "pers-projects@workspace:."
   dependencies:
     "@expo/ui": "npm:~56.0.18"
+    "@expo/vector-icons": "npm:^15.0.2"
     "@hookform/resolvers": "npm:^5.4.0"
     "@tanstack/react-query": "npm:^5.101.0"
     "@types/react": "npm:~19.2.2"
     expo: "npm:~56.0.12"
+    expo-auth-session: "npm:~56.0.20"
     expo-constants: "npm:~56.0.18"
+    expo-crypto: "npm:~56.0.5"
     expo-device: "npm:~56.0.4"
     expo-font: "npm:~56.0.7"
     expo-glass-effect: "npm:~56.0.4"
@@ -4626,6 +4732,7 @@ __metadata:
     expo-status-bar: "npm:~56.0.4"
     expo-symbols: "npm:~56.0.6"
     expo-system-ui: "npm:~56.0.5"
+    expo-video: "npm:~56.1.4"
     expo-web-browser: "npm:~56.0.5"
     react: "npm:19.2.3"
     react-dom: "npm:19.2.3"
@@ -4638,6 +4745,7 @@ __metadata:
     react-native-safe-area-context: "npm:~5.7.0"
     react-native-screens: "npm:4.25.2"
     react-native-web: "npm:~0.21.0"
+    react-native-webview: "npm:13.16.1"
     react-native-worklets: "npm:0.8.3"
     typescript: "npm:~6.0.3"
     zod: "npm:^4.4.3"
@@ -4964,6 +5072,19 @@ __metadata:
     react: ^18.0.0 || ^19.0.0
     react-dom: ^18.0.0 || ^19.0.0
   checksum: 10c0/8c184fef0045c25deff765c8e80963454a5dffd8e389a9e11cf2fec9e769ff0f82c3d56d082b1897a7ded8374d9ae8a49dac7f09377a104f1995a5ddea645095
+  languageName: node
+  linkType: hard
+
+"react-native-webview@npm:13.16.1":
+  version: 13.16.1
+  resolution: "react-native-webview@npm:13.16.1"
+  dependencies:
+    escape-string-regexp: "npm:^4.0.0"
+    invariant: "npm:2.2.4"
+  peerDependencies:
+    react: "*"
+    react-native: "*"
+  checksum: 10c0/8fdf14447bc430100d78030b8fdb60df223bd51cdb25c06d58757962fea8ad0cd9cdb13a7aa40ff795c671d2b04a561cbeb2b5795d95780d7f0d3734573ebeeb
   languageName: node
   linkType: hard
 

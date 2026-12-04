@@ -9,18 +9,34 @@ import { Platform } from 'react-native';
 
 export const Colors = {
   light: {
-    text: '#000000',
-    background: '#ffffff',
-    backgroundElement: '#F0F0F3',
-    backgroundSelected: '#E0E1E6',
-    textSecondary: '#60646C',
+    text: '#0F0F0F',
+    background: '#FFFFFF',
+    backgroundElement: '#F2F2F2',
+    backgroundSelected: '#E5E5E5',
+    textSecondary: '#606060',
+    border: '#E5E5E5',
+    accent: '#FF0033',
+    accentForeground: '#FFFFFF',
+    badgeBackground: 'rgba(0, 0, 0, 0.82)',
+    badgeText: '#FFFFFF',
+    live: '#CC0000',
+    success: '#1A7F37',
+    playerBackground: '#000000',
   },
   dark: {
-    text: '#ffffff',
-    background: '#000000',
-    backgroundElement: '#212225',
-    backgroundSelected: '#2E3135',
-    textSecondary: '#B0B4BA',
+    text: '#F1F1F1',
+    background: '#0F0F0F',
+    backgroundElement: '#272727',
+    backgroundSelected: '#3F3F3F',
+    textSecondary: '#AAAAAA',
+    border: '#272727',
+    accent: '#FF0033',
+    accentForeground: '#FFFFFF',
+    badgeBackground: 'rgba(0, 0, 0, 0.85)',
+    badgeText: '#FFFFFF',
+    live: '#FF4E45',
+    success: '#3FB950',
+    playerBackground: '#000000',
   },
 } as const;
 
@@ -55,10 +71,29 @@ export const Spacing = {
   half: 2,
   one: 4,
   two: 8,
+  twoHalf: 12,
   three: 16,
   four: 24,
   five: 32,
   six: 64,
+} as const;
+
+export const Radius = {
+  xs: 4,
+  sm: 8,
+  md: 12,
+  lg: 16,
+  full: 9999,
+} as const;
+
+export const FontSize = {
+  xs: 11,
+  sm: 12,
+  md: 14,
+  base: 15,
+  lg: 18,
+  xl: 20,
+  xxl: 24,
 } as const;
 
 export const Motion = {
