@@ -15,6 +15,7 @@ const SQUARE_SIZE = 12;
 const SQUARE_HALF = SQUARE_SIZE / 2;
 // const AF_GREEN = '#22C55E';
 const AF_GREEN = '#00e800';
+const AF_GREEN_OUTLINE = '#001f00ff';
 
 /**
  * Sony-style green AF confirmation squares shown immediately (no animation)
@@ -55,5 +56,7 @@ const styles = StyleSheet.create({
 		height: SQUARE_SIZE,
 		borderWidth: 1.5,
 		borderColor: AF_GREEN,
+		outlineWidth: 0.5,
+		outlineColor: AF_GREEN_OUTLINE,
 	},
 });

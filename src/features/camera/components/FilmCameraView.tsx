@@ -26,7 +26,6 @@ import {
 	type SkiaCameraRef,
 } from 'react-native-vision-camera-skia';
 
-import { ThemedText } from '@/components/themed-text';
 import { EditorColors, Radius, Spacing } from '@/constants/theme';
 
 import {
@@ -211,12 +210,12 @@ export function FilmCameraView({
 									orientationSource={PHOTO_ORIENTATION_SOURCE}
 									resizeMode="cover"
 								/>
-								<View style={styles.notice} pointerEvents="none">
+								{/* <View style={styles.notice} pointerEvents="none">
 									<ThemedText type="small" style={styles.noticeText}>
 										Máy ảo không hỗ trợ xem trước màu phim — ảnh chụp vẫn được
 										áp dụng.
 									</ThemedText>
-								</View>
+								</View> */}
 							</>
 						)}
 						<View style={styles.overlay} pointerEvents="box-none">
