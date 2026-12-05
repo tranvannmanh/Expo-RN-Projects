@@ -1,23 +1,25 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { useCallback, useEffect, useMemo } from 'react';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { FontSize, Radius, Spacing } from '@/constants/theme';
 import { CompactVideoCard } from '@/features/youtube/components/CompactVideoCard';
+import { MixQueueCard } from '@/features/youtube/components/MixQueueCard';
 import {
   ErrorState,
   LoadingState,
 } from '@/features/youtube/components/StateView';
 import { VideoInfoSection } from '@/features/youtube/components/VideoInfoSection';
-import { VideoPlayerSection } from '@/features/youtube/components/VideoPlayerSection';
-import { WebViewPlayerSection } from '@/features/youtube/components/WebViewPlayerSection';
-import {
-  selectPreferredStream,
-  useVideoDetails,
-} from '@/features/youtube/hooks/useVideoDetails';
+import { YOUTUBE_LAYOUT } from '@/features/youtube/constants/youtube.constants';
+import { useMixPlaylist } from '@/features/youtube/hooks/useMixPlaylist';
+import { useVideoDetails } from '@/features/youtube/hooks/useVideoDetails';
+import { useWatchDisplay } from '@/features/youtube/hooks/useWatchDisplay';
 import { useLibraryStore } from '@/features/youtube/store/library.store';
-import { useYoutubeStore } from '@/features/youtube/store/youtube.store';
+import { usePlayerStore } from '@/features/youtube/store/player.store';
 import type {
-  StreamOption,
   VideoDetails,
   VideoItem,
 } from '@/features/youtube/types/youtube.types';
@@ -40,13 +42,20 @@ function toVideoItem(details: VideoDetails): VideoItem {
 }
 
 export default function WatchScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, mix } = useLocalSearchParams<{ id: string; mix?: string }>();
   const videoId = typeof id === 'string' ? id : '';
+  const activeMixId = typeof mix === 'string' ? mix : undefined;
   const router = useRouter();
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  const preferredQuality = useYoutubeStore((state) => state.preferredQuality);
+  const { isLandscape, toggleOrientation } = useWatchDisplay();
+  const openVideo = usePlayerStore((state) => state.openVideo);
+  const playerMode = usePlayerStore((state) => state.playerMode);
+  const togglePlayerMode = usePlayerStore((state) => state.togglePlayerMode);
+  const autoPlayNext = usePlayerStore((state) => state.autoPlayNext);
+  const setAutoPlayNext = usePlayerStore((state) => state.setAutoPlayNext);
+
   const recordWatchHistory = useLibraryStore(
     (state) => state.recordWatchHistory
   );
@@ -56,17 +65,14 @@ export default function WatchScreen() {
   );
 
   const { data, isLoading, error, refetch } = useVideoDetails(videoId);
-  const [selectedStream, setSelectedStream] = useState<StreamOption | null>(
-    null
-  );
+  const mixQuery = useMixPlaylist(videoId, activeMixId);
+  const mixData = mixQuery.data ?? null;
 
   useEffect(() => {
-    if (data?.streams && data.streams.length > 0) {
-      setSelectedStream(selectPreferredStream(data.streams, preferredQuality));
-    } else {
-      setSelectedStream(null);
+    if (videoId) {
+      openVideo(videoId, activeMixId);
     }
-  }, [data, preferredQuality]);
+  }, [videoId, activeMixId, openVideo]);
 
   useEffect(() => {
     if (data) {
@@ -74,69 +80,153 @@ export default function WatchScreen() {
     }
   }, [data, recordWatchHistory]);
 
-  if (isLoading) {
+  const playNextInQueue = useCallback(() => {
+    if (mixData && mixData.videos.length > 1) {
+      const idx = mixData.videos.findIndex((v) => v.id === videoId);
+      const nextTrack =
+        idx >= 0 && idx + 1 < mixData.videos.length
+          ? mixData.videos[idx + 1]
+          : mixData.videos[0];
+      if (nextTrack && nextTrack.id !== videoId) {
+        router.replace({
+          pathname: '/watch/[id]',
+          params: { id: nextTrack.id, mix: mixData.id },
+        });
+        return;
+      }
+    }
+
+    const firstRelated = data?.relatedVideos[0];
+    if (firstRelated) {
+      router.replace({
+        pathname: '/watch/[id]',
+        params: { id: firstRelated.id },
+      });
+    }
+  }, [mixData, videoId, data?.relatedVideos, router]);
+
+  if (isLandscape) {
     return (
-      <View style={styles.container}>
-        <LoadingState message="Đang tải video..." />
+      <View style={styles.landscapeContainer}>
+        <StatusBar style="light" hidden />
       </View>
     );
   }
 
-  if (error || !data) {
-    return (
-      <View style={styles.container}>
+  return (
+    <SafeAreaView style={styles.container} edges={['top']}>
+      <StatusBar style="light" hidden={false} />
+
+      <View style={styles.topBar}>
+        <Pressable
+          onPress={() => router.back()}
+          style={styles.topBarButton}
+          accessibilityRole="button"
+          accessibilityLabel="Thu nhỏ và quay lại">
+          <Ionicons
+            name="chevron-down"
+            size={YOUTUBE_LAYOUT.ICON_LG}
+            color={theme.text}
+          />
+        </Pressable>
+        <Text style={styles.topBarTitle} numberOfLines={1}>
+          {data?.title ?? 'Đang phát'}
+        </Text>
+      </View>
+
+      <View style={styles.playerSlot} />
+
+      <View style={styles.statusStrip}>
+        <View style={styles.statusLeft}>
+          <Ionicons
+            name="logo-youtube"
+            size={YOUTUBE_LAYOUT.ICON_SM}
+            color={theme.accent}
+          />
+          <Text style={styles.statusText}>
+            {playerMode === 'embed' ? 'Trình phát nhúng' : 'Trình phát Web'}
+          </Text>
+        </View>
+
+        <View style={styles.actionRow}>
+          <Pressable
+            onPress={() => {
+              void toggleOrientation();
+            }}
+            style={styles.switchPill}>
+            <Ionicons
+              name="phone-landscape-outline"
+              size={YOUTUBE_LAYOUT.ICON_SM}
+              color={theme.text}
+            />
+            <Text style={styles.switchPillText}>Xoay ngang</Text>
+          </Pressable>
+
+          <Pressable onPress={togglePlayerMode} style={styles.switchPill}>
+            <Text style={styles.switchPillText}>
+              {playerMode === 'embed' ? 'Chuyển Web' : 'Chuyển Nhúng'}
+            </Text>
+          </Pressable>
+        </View>
+      </View>
+
+      {isLoading ? (
+        <LoadingState message="Đang tải thông tin video..." />
+      ) : error || !data ? (
         <ErrorState
           message={error?.message ?? 'Không thể tải thông tin video.'}
           onRetry={() => {
             void refetch();
           }}
         />
-      </View>
-    );
-  }
-
-  return (
-    <View style={styles.container}>
-      {selectedStream ? (
-        <VideoPlayerSection
-          key={`native-${data.id}`}
-          streams={data.streams}
-          selectedStream={selectedStream}
-          onSelectStream={setSelectedStream}
-        />
       ) : (
-        <WebViewPlayerSection key={`embed-${data.id}`} videoId={data.id} />
+        <FlatList
+          data={data.relatedVideos}
+          keyExtractor={(item) => item.id}
+          ListHeaderComponent={
+            <>
+              {mixData ? (
+                <MixQueueCard
+                  mix={mixData}
+                  currentVideoId={data.id}
+                  autoPlayNext={autoPlayNext}
+                  onToggleAutoPlay={setAutoPlayNext}
+                  onSelectTrack={(trackId) =>
+                    router.replace({
+                      pathname: '/watch/[id]',
+                      params: { id: trackId, mix: mixData.id },
+                    })
+                  }
+                  onPressNext={playNextInQueue}
+                />
+              ) : null}
+              <VideoInfoSection
+                video={data}
+                isSaved={isSaved}
+                onToggleSave={() => toggleSaveVideo(toVideoItem(data))}
+                onPressChannel={(channelId) =>
+                  router.push({
+                    pathname: '/channel/[id]',
+                    params: { id: channelId },
+                  })
+                }
+              />
+            </>
+          }
+          renderItem={({ item }) => (
+            <CompactVideoCard
+              video={item}
+              onPressVideo={(nextId) =>
+                router.replace({
+                  pathname: '/watch/[id]',
+                  params: { id: nextId },
+                })
+              }
+            />
+          )}
+        />
       )}
-
-      <FlatList
-        data={data.relatedVideos}
-        keyExtractor={(item) => item.id}
-        ListHeaderComponent={
-          <VideoInfoSection
-            video={data}
-            isSaved={isSaved}
-            onToggleSave={() => toggleSaveVideo(toVideoItem(data))}
-            onPressChannel={(channelId) =>
-              router.push({
-                pathname: '/channel/[id]',
-                params: { id: channelId },
-              })
-            }
-          />
-        }
-        renderItem={({ item }) => (
-          <CompactVideoCard
-            video={item}
-            onPressVideo={(nextId) =>
-              router.replace({
-                pathname: '/watch/[id]',
-                params: { id: nextId },
-              })
-            }
-          />
-        )}
-      />
-    </View>
+    </SafeAreaView>
   );
 }
 
@@ -145,6 +235,73 @@ function createStyles(theme: ReturnType<typeof useTheme>) {
     container: {
       flex: 1,
       backgroundColor: theme.background,
+    },
+    landscapeContainer: {
+      flex: 1,
+      backgroundColor: theme.playerBackground,
+    },
+    topBar: {
+      height: YOUTUBE_LAYOUT.HEADER_HEIGHT,
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: Spacing.two,
+      gap: Spacing.two,
+      borderBottomWidth: YOUTUBE_LAYOUT.BORDER_WIDTH,
+      borderBottomColor: theme.border,
+    },
+    topBarButton: {
+      padding: Spacing.two,
+    },
+    topBarTitle: {
+      flex: 1,
+      color: theme.text,
+      fontSize: FontSize.base,
+      fontWeight: '600',
+    },
+    playerSlot: {
+      width: '100%',
+      aspectRatio: YOUTUBE_LAYOUT.THUMBNAIL_ASPECT_RATIO,
+      backgroundColor: theme.playerBackground,
+    },
+    statusStrip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: Spacing.three,
+      paddingVertical: Spacing.two,
+      borderBottomWidth: YOUTUBE_LAYOUT.BORDER_WIDTH,
+      borderBottomColor: theme.border,
+    },
+    statusLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Spacing.two,
+    },
+    statusText: {
+      color: theme.textSecondary,
+      fontSize: FontSize.sm,
+      fontWeight: '500',
+    },
+    actionRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Spacing.two,
+    },
+    switchPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Spacing.one,
+      backgroundColor: theme.backgroundElement,
+      borderWidth: YOUTUBE_LAYOUT.BORDER_WIDTH,
+      borderColor: theme.border,
+      paddingHorizontal: Spacing.twoHalf,
+      paddingVertical: Spacing.one,
+      borderRadius: Radius.full,
+    },
+    switchPillText: {
+      color: theme.text,
+      fontSize: FontSize.xs,
+      fontWeight: '600',
     },
   });
 }

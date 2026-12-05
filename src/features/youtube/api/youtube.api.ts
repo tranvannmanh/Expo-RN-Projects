@@ -7,6 +7,7 @@ import type {
   ChannelDetails,
   ChannelItem,
   InstanceType,
+  MixPlaylist,
   RegionCode,
   SearchFilter,
   SearchResultItem,
@@ -895,6 +896,118 @@ export async function getVideoDetails(
   _preferredBaseUrl?: string
 ): Promise<VideoDetails> {
   return innerTubeVideoDetails(videoId);
+}
+
+export async function getRelatedVideos(videoId: string): Promise<VideoItem[]> {
+  if (!videoId) {
+    return [];
+  }
+  const nextData = await postInnerTube<JsonRecord>('next', {
+    context: {
+      client: {
+        ...WEB_CLIENT_CONTEXT,
+        hl: 'vi',
+        gl: 'VN',
+      },
+    },
+    videoId,
+  });
+
+  const relatedNodes = collectByKeys(nextData, [
+    'compactVideoRenderer',
+    'lockupViewModel',
+  ]);
+  const relatedVideos: VideoItem[] = [];
+  const seen = new Set<string>([videoId]);
+
+  for (const node of relatedNodes) {
+    const video =
+      node.key === 'lockupViewModel'
+        ? mapLockupVideo(node.value)
+        : mapInnerTubeVideo(node.value);
+    if (video && !seen.has(video.id)) {
+      seen.add(video.id);
+      relatedVideos.push(video);
+    }
+  }
+
+  return relatedVideos;
+}
+
+export async function getMixPlaylist(
+  videoId: string,
+  playlistId?: string
+): Promise<MixPlaylist | null> {
+  if (!videoId) {
+    return null;
+  }
+  const targetPlaylistId = playlistId || `RD${videoId}`;
+
+  const data = await postInnerTube<JsonRecord>('next', {
+    context: {
+      client: {
+        ...WEB_CLIENT_CONTEXT,
+        hl: 'vi',
+        gl: 'VN',
+      },
+    },
+    videoId,
+    playlistId: targetPlaylistId,
+  });
+
+  const playlistNodes = collectByKeys(data, ['playlist']);
+  let mixTitle = 'Danh sách kết hợp';
+  for (const node of playlistNodes) {
+    if (typeof node.value.title === 'string' && node.value.title.trim()) {
+      mixTitle = node.value.title.trim();
+      break;
+    }
+  }
+
+  const panelNodes = collectByKeys(data, ['playlistPanelVideoRenderer']);
+  const videos: VideoItem[] = [];
+  const seen = new Set<string>();
+
+  for (const node of panelNodes) {
+    const raw = node.value;
+    const id = typeof raw.videoId === 'string' ? raw.videoId : '';
+    const title = readText(raw.title);
+    if (!id || !title || seen.has(id)) {
+      continue;
+    }
+    seen.add(id);
+
+    const ownerNode = raw.shortBylineText ?? raw.longBylineText;
+    const uploaderName = readText(ownerNode) || 'YouTube';
+    const uploaderId = readChannelIdFromRuns(ownerNode);
+    const lengthText = readText(raw.lengthText);
+
+    videos.push({
+      id,
+      title,
+      thumbnailUrl:
+        readThumbnailUrl(raw.thumbnail) ||
+        `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+      uploaderName,
+      uploaderId,
+      uploaderAvatarUrl: '',
+      uploaderVerified: false,
+      views: 0,
+      durationSeconds: parseDurationText(lengthText),
+      uploadedDate: '',
+      isLive: false,
+    });
+  }
+
+  if (videos.length < 2) {
+    return null;
+  }
+
+  return {
+    id: targetPlaylistId,
+    title: mixTitle,
+    videos,
+  };
 }
 
 export async function getChannelDetails(

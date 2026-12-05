@@ -1,4 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
+import * as Application from 'expo-application';
+import Constants from 'expo-constants';
 import { useMemo } from 'react';
 import {
   Pressable,
@@ -55,10 +57,16 @@ export default function SettingsScreen() {
     (state) => state.clearSearchHistory
   );
 
+  const appVersion =
+    Application.nativeApplicationVersion ??
+    Constants.expoConfig?.version ??
+    '1.0.0';
+
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Cài đặt</Text>
+        <Text style={styles.versionText}>v{appVersion}</Text>
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
@@ -160,7 +168,9 @@ function createStyles(theme: ReturnType<typeof useTheme>) {
     header: {
       height: YOUTUBE_LAYOUT.HEADER_HEIGHT,
       paddingHorizontal: Spacing.three,
-      justifyContent: 'center',
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
       borderBottomWidth: YOUTUBE_LAYOUT.BORDER_WIDTH,
       borderBottomColor: theme.border,
     },
@@ -168,6 +178,11 @@ function createStyles(theme: ReturnType<typeof useTheme>) {
       color: theme.text,
       fontSize: FontSize.xl,
       fontWeight: '700',
+    },
+    versionText: {
+      color: theme.textSecondary,
+      fontSize: FontSize.sm,
+      fontWeight: '600',
     },
     content: {
       padding: Spacing.three,

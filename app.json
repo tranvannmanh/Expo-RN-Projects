@@ -1,22 +1,22 @@
 {
   "expo": {
-    "name": "PureTube",
+    "name": "Play Things",
     "slug": "puretube",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": [
       "puretube",
       "com.manhfanxipan.puretube"
     ],
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "dark",
     "ios": {
       "icon": "./assets/expo.icon",
       "bundleIdentifier": "com.manhfanxipan.puretube"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#0D1321",
+        "backgroundColor": "#140B0A",
         "foregroundImage": "./assets/images/android-icon-foreground.png"
       },
       "predictiveBackGestureEnabled": false,
@@ -31,7 +31,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#0D1321",
+          "backgroundColor": "#140B0A",
           "android": {
             "image": "./assets/images/splash-icon.png",
             "imageWidth": 120

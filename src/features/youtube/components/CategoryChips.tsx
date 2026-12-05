@@ -60,13 +60,17 @@ function createStyles(theme: ReturnType<typeof useTheme>) {
     },
     chip: {
       backgroundColor: theme.backgroundElement,
+      borderWidth: 1,
+      borderColor: theme.border,
       paddingHorizontal: Spacing.twoHalf,
       paddingVertical: Spacing.two,
       borderRadius: Radius.sm,
       justifyContent: 'center',
     },
     chipActive: {
-      backgroundColor: theme.text,
+      backgroundColor: theme.accent,
+      borderWidth: 1,
+      borderColor: theme.accentGlow,
       paddingHorizontal: Spacing.twoHalf,
       paddingVertical: Spacing.two,
       borderRadius: Radius.sm,
@@ -79,10 +83,10 @@ function createStyles(theme: ReturnType<typeof useTheme>) {
       fontWeight: '500',
     },
     chipTextActive: {
-      color: theme.background,
+      color: theme.accentForeground,
       fontSize: FontSize.md,
       lineHeight: 20,
-      fontWeight: '600',
+      fontWeight: '700',
     },
   });
 }

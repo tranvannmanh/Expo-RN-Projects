@@ -10,6 +10,7 @@ export interface ApiInstance {
 export type RegionCode = 'VN' | 'US' | 'JP' | 'KR' | 'GB';
 
 export type HomeCategory =
+  | 'all'
   | 'for_you'
   | 'trending'
   | 'music'
@@ -92,3 +93,9 @@ export interface LibraryVideoItem extends VideoItem {
 }
 
 export type LibraryTab = 'history' | 'saved';
+
+export interface MixPlaylist {
+  id: string;
+  title: string;
+  videos: VideoItem[];
+}

@@ -67,11 +67,12 @@ function persistSession(payload: AuthSessionData): void {
 }
 
 function loadClientId(): string {
-  const stored = StorageService.get(GOOGLE_OAUTH_CONFIG.CLIENT_ID_STORAGE_KEY);
-  if (stored && stored.trim().length > 0) {
-    return stored.trim();
+  const envClientId = process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID?.trim();
+  if (envClientId) {
+    return envClientId;
   }
-  return process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID?.trim() ?? '';
+  const stored = StorageService.get(GOOGLE_OAUTH_CONFIG.CLIENT_ID_STORAGE_KEY);
+  return stored?.trim() ?? '';
 }
 
 const initialSession = loadSession();

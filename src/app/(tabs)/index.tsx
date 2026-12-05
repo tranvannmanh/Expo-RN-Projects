@@ -36,9 +36,7 @@ export default function HomeScreen() {
   const isSignedIn = useAuthStore((state) =>
     Boolean(state.user && (state.accessToken || state.refreshToken))
   );
-  const [category, setCategory] = useState<HomeCategory>(
-    isSignedIn ? 'for_you' : 'trending'
-  );
+  const [category, setCategory] = useState<HomeCategory>('all');
 
   const { data, isLoading, isRefetching, error, refetch } =
     useHomeFeed(category);

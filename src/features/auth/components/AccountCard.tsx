@@ -1,17 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import {
   ActivityIndicator,
   Pressable,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 
 import { FontSize, Radius, Spacing } from '@/constants/theme';
-import { GOOGLE_OAUTH_CONFIG } from '@/features/auth/constants/auth.constants';
 import { useGoogleAuth } from '@/features/auth/hooks/useGoogleAuth';
 import { YOUTUBE_LAYOUT } from '@/features/youtube/constants/youtube.constants';
 import { useTheme } from '@/hooks/use-theme';
@@ -19,18 +17,8 @@ import { useTheme } from '@/hooks/use-theme';
 export function AccountCard() {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
-  const {
-    user,
-    isSignedIn,
-    isLoading,
-    error,
-    googleAndroidClientId,
-    setGoogleAndroidClientId,
-    signIn,
-    signOut,
-  } = useGoogleAuth();
-
-  const [clientIdInput, setClientIdInput] = useState(googleAndroidClientId);
+  const { user, isSignedIn, isLoading, error, signIn, signOut } =
+    useGoogleAuth();
 
   if (isSignedIn && user) {
     return (
@@ -77,38 +65,14 @@ export function AccountCard() {
     <View style={styles.card}>
       <Text style={styles.title}>Tài khoản Google / YouTube</Text>
       <Text style={styles.subtitle}>
-        Đăng nhập Google OAuth 2.0 để tải video đề xuất từ các kênh bạn đã đăng
-        ký & video đã thích.
-      </Text>
-
-      <View style={styles.inputRow}>
-        <TextInput
-          value={clientIdInput}
-          onChangeText={setClientIdInput}
-          placeholder="Android OAuth Client ID (.apps.googleusercontent.com)"
-          placeholderTextColor={theme.textSecondary}
-          autoCapitalize="none"
-          autoCorrect={false}
-          style={styles.input}
-        />
-        <Pressable
-          onPress={() => setGoogleAndroidClientId(clientIdInput)}
-          style={styles.saveButton}>
-          <Text style={styles.saveButtonText}>Lưu</Text>
-        </Pressable>
-      </View>
-
-      <Text style={styles.hintText}>
-        Package: {GOOGLE_OAUTH_CONFIG.ANDROID_PACKAGE}
+        Đăng nhập để tải video đề xuất từ các kênh bạn đã đăng ký và danh sách
+        video đã thích.
       </Text>
 
       {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
       <Pressable
         onPress={() => {
-          if (clientIdInput.trim() !== googleAndroidClientId) {
-            setGoogleAndroidClientId(clientIdInput);
-          }
           void signIn();
         }}
         disabled={isLoading}
@@ -178,35 +142,6 @@ function createStyles(theme: ReturnType<typeof useTheme>) {
     userEmail: {
       color: theme.textSecondary,
       fontSize: FontSize.sm,
-    },
-    inputRow: {
-      flexDirection: 'row',
-      gap: Spacing.two,
-    },
-    input: {
-      flex: 1,
-      height: YOUTUBE_LAYOUT.SEARCH_INPUT_HEIGHT,
-      backgroundColor: theme.background,
-      borderRadius: Radius.sm,
-      paddingHorizontal: Spacing.twoHalf,
-      color: theme.text,
-      fontSize: FontSize.sm,
-    },
-    saveButton: {
-      backgroundColor: theme.text,
-      paddingHorizontal: Spacing.three,
-      borderRadius: Radius.sm,
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
-    saveButtonText: {
-      color: theme.background,
-      fontSize: FontSize.sm,
-      fontWeight: '600',
-    },
-    hintText: {
-      color: theme.textSecondary,
-      fontSize: FontSize.xs,
     },
     errorText: {
       color: theme.accent,

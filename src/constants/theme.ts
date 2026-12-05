@@ -7,37 +7,26 @@ import '@/global.css';
 
 import { Platform } from 'react-native';
 
+const StrangerThingsPalette = {
+  text: '#F5ECEF',
+  background: '#09070B',
+  backgroundElement: '#161018',
+  backgroundSelected: '#281620',
+  textSecondary: '#A8949C',
+  border: '#351620',
+  accent: '#E50914',
+  accentGlow: '#FF2A36',
+  accentForeground: '#FFFFFF',
+  badgeBackground: 'rgba(9, 7, 11, 0.88)',
+  badgeText: '#F5ECEF',
+  live: '#FF1E27',
+  success: '#FF4D57',
+  playerBackground: '#000000',
+} as const;
+
 export const Colors = {
-  light: {
-    text: '#0F0F0F',
-    background: '#FFFFFF',
-    backgroundElement: '#F2F2F2',
-    backgroundSelected: '#E5E5E5',
-    textSecondary: '#606060',
-    border: '#E5E5E5',
-    accent: '#FF0033',
-    accentForeground: '#FFFFFF',
-    badgeBackground: 'rgba(0, 0, 0, 0.82)',
-    badgeText: '#FFFFFF',
-    live: '#CC0000',
-    success: '#1A7F37',
-    playerBackground: '#000000',
-  },
-  dark: {
-    text: '#F1F1F1',
-    background: '#0F0F0F',
-    backgroundElement: '#272727',
-    backgroundSelected: '#3F3F3F',
-    textSecondary: '#AAAAAA',
-    border: '#272727',
-    accent: '#FF0033',
-    accentForeground: '#FFFFFF',
-    badgeBackground: 'rgba(0, 0, 0, 0.85)',
-    badgeText: '#FFFFFF',
-    live: '#FF4E45',
-    success: '#3FB950',
-    playerBackground: '#000000',
-  },
+  light: StrangerThingsPalette,
+  dark: StrangerThingsPalette,
 } as const;
 
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;

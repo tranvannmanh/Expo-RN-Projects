@@ -1,7 +1,7 @@
 {
 	"name": "pers-projects",
 	"main": "expo-router/entry",
-	"version": "1.0.0",
+	"version": "1.0.1",
 	"dependencies": {
 		"@expo/ui": "~56.0.18",
 		"@expo/vector-icons": "^15.0.2",
@@ -15,8 +15,11 @@
 		"expo-font": "~56.0.7",
 		"expo-glass-effect": "~56.0.4",
 		"expo-image": "~56.0.11",
+		"expo-keep-awake": "~56.0.3",
 		"expo-linking": "~56.0.14",
+		"expo-navigation-bar": "~56.0.3",
 		"expo-router": "~56.2.11",
+		"expo-screen-orientation": "~56.0.5",
 		"expo-splash-screen": "~56.0.10",
 		"expo-status-bar": "~56.0.4",
 		"expo-symbols": "~56.0.6",
@@ -51,7 +54,7 @@
 		"web": "expo start --web",
 		"lint": "expo lint",
 		"prebuild:a": "expo prebuild --platform android",
-		"apk": "cd android && ./gradlew assembleRelease && cd .."
+		"apk": "node ./scripts/bump-version.js && cd android && ./gradlew assembleRelease && cd .."
 	},
 	"private": true
 }

@@ -3225,6 +3225,19 @@ __metadata:
   languageName: node
   linkType: hard
 
+"expo-navigation-bar@npm:~56.0.3":
+  version: 56.0.3
+  resolution: "expo-navigation-bar@npm:56.0.3"
+  dependencies:
+    debug: "npm:^4.3.2"
+  peerDependencies:
+    expo: "*"
+    react: "*"
+    react-native: "*"
+  checksum: 10c0/70271a07ab4177e4cd36ed0b12eb626cf59b9d705ec72d9bc213d7f5cc22e4d6e389aec3b5d2e6a1c81f3d25f67bb42155e2bd6370ab6c38237c74a8dc642f05
+  languageName: node
+  linkType: hard
+
 "expo-router@npm:~56.2.11":
   version: 56.2.11
   resolution: "expo-router@npm:56.2.11"
@@ -3288,6 +3301,16 @@ __metadata:
     react-server-dom-webpack:
       optional: true
   checksum: 10c0/43f753b42592c6dffdc93b41b076773c2fccaea2fd6841e2c1d23babd81c99cea914c89eee775527af1d3247c17b6e0db16e3d9c2f35b2a324a8bc8672c0667c
+  languageName: node
+  linkType: hard
+
+"expo-screen-orientation@npm:~56.0.5":
+  version: 56.0.5
+  resolution: "expo-screen-orientation@npm:56.0.5"
+  peerDependencies:
+    expo: "*"
+    react-native: "*"
+  checksum: 10c0/d07ed0df91c5d0bf53534c0f2e1bfe22143b1f153423d621a75580ab37a41dfebb2b6021674d8c407fe4f21036e7b1f72b212db8f9c02594c764c5b549dd8d96
   languageName: node
   linkType: hard
 
@@ -4726,8 +4749,11 @@ __metadata:
     expo-font: "npm:~56.0.7"
     expo-glass-effect: "npm:~56.0.4"
     expo-image: "npm:~56.0.11"
+    expo-keep-awake: "npm:~56.0.3"
     expo-linking: "npm:~56.0.14"
+    expo-navigation-bar: "npm:~56.0.3"
     expo-router: "npm:~56.2.11"
+    expo-screen-orientation: "npm:~56.0.5"
     expo-splash-screen: "npm:~56.0.10"
     expo-status-bar: "npm:~56.0.4"
     expo-symbols: "npm:~56.0.6"

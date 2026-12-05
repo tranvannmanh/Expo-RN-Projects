@@ -15,13 +15,17 @@ import { useTheme } from '@/hooks/use-theme';
 interface VideoPlayerSectionProps {
   streams: StreamOption[];
   selectedStream: StreamOption;
+  isLandscape: boolean;
   onSelectStream: (stream: StreamOption) => void;
+  onVideoEnded: () => void;
 }
 
 export function VideoPlayerSection({
   streams,
   selectedStream,
+  isLandscape,
   onSelectStream,
+  onVideoEnded,
 }: VideoPlayerSectionProps) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -48,6 +52,15 @@ export function VideoPlayerSection({
     player.playbackRate = playbackSpeed;
   }, [player, playbackSpeed]);
 
+  useEffect(() => {
+    const subscription = player.addListener('playToEnd', () => {
+      onVideoEnded();
+    });
+    return () => {
+      subscription.remove();
+    };
+  }, [player, onVideoEnded]);
+
   const handleSelectStream = async (stream: StreamOption) => {
     setActivePanel('none');
     if (stream.id === selectedStream.id) {
@@ -73,8 +86,11 @@ export function VideoPlayerSection({
   };
 
   return (
-    <View style={styles.wrapper}>
-      <View style={styles.playerContainer}>
+    <View style={isLandscape ? styles.wrapperLandscape : styles.wrapper}>
+      <View
+        style={
+          isLandscape ? styles.playerContainerLandscape : styles.playerContainer
+        }>
         <VideoView
           style={styles.video}
           player={player}
@@ -89,7 +105,8 @@ export function VideoPlayerSection({
         />
       </View>
 
-      <View style={styles.controlStrip}>
+      {!isLandscape ? (
+        <View style={styles.controlStrip}>
         <View style={styles.adFreeTag}>
           <Ionicons
             name="shield-checkmark"
@@ -153,6 +170,7 @@ export function VideoPlayerSection({
           </Pressable>
         </View>
       </View>
+      ) : null}
 
       {activePanel === 'quality' ? (
         <ScrollView
@@ -220,9 +238,18 @@ function createStyles(theme: ReturnType<typeof useTheme>) {
     wrapper: {
       backgroundColor: theme.background,
     },
+    wrapperLandscape: {
+      flex: 1,
+      backgroundColor: theme.playerBackground,
+    },
     playerContainer: {
       width: '100%',
       aspectRatio: YOUTUBE_LAYOUT.THUMBNAIL_ASPECT_RATIO,
+      backgroundColor: theme.playerBackground,
+    },
+    playerContainerLandscape: {
+      flex: 1,
+      width: '100%',
       backgroundColor: theme.playerBackground,
     },
     video: {

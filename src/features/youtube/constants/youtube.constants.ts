@@ -39,6 +39,7 @@ export const HOME_CATEGORIES: ReadonlyArray<{
   label: string;
   query?: string;
 }> = [
+  { id: 'all', label: 'Tất cả' },
   { id: 'for_you', label: 'Cho bạn' },
   { id: 'trending', label: 'Thịnh hành' },
   { id: 'music', label: 'Âm nhạc', query: 'music official mv' },

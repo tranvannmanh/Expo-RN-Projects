@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { FontSize, Radius, Spacing } from '@/constants/theme';
+import { FontSize, Fonts, Radius, Spacing } from '@/constants/theme';
 import { useAuthStore } from '@/features/auth/store/auth.store';
 import { YOUTUBE_LAYOUT } from '@/features/youtube/constants/youtube.constants';
 import { useTheme } from '@/hooks/use-theme';
@@ -28,9 +28,10 @@ export function AppHeader({ onPressSearch, onPressAccount }: AppHeaderProps) {
           style={styles.logoIcon}
           contentFit="cover"
         />
-        <Text style={styles.brandTitle}>PureTube</Text>
-        <View style={styles.adFreePill}>
-          <Text style={styles.adFreeText}>NO ADS</Text>
+        <View style={styles.titleBlock}>
+          <View style={styles.neonRule} />
+          <Text style={styles.brandTitle}>PLAY THINGS</Text>
+          <View style={styles.neonRule} />
         </View>
       </View>
 
@@ -86,29 +87,35 @@ function createStyles(theme: ReturnType<typeof useTheme>) {
     brandRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: Spacing.two,
+      gap: Spacing.twoHalf,
     },
     logoIcon: {
       width: YOUTUBE_LAYOUT.AVATAR_SM,
       height: YOUTUBE_LAYOUT.AVATAR_SM,
       borderRadius: Radius.sm,
+      borderWidth: YOUTUBE_LAYOUT.BORDER_WIDTH,
+      borderColor: theme.border,
+    },
+    titleBlock: {
+      alignItems: 'stretch',
+      gap: Spacing.half,
+    },
+    neonRule: {
+      height: 1.5,
+      backgroundColor: theme.accent,
+      shadowColor: theme.accentGlow,
+      shadowOpacity: 0.9,
+      shadowRadius: 4,
     },
     brandTitle: {
-      color: theme.text,
-      fontSize: FontSize.xl,
-      fontWeight: '700',
-      letterSpacing: -0.5,
-    },
-    adFreePill: {
-      backgroundColor: theme.backgroundElement,
-      paddingHorizontal: Spacing.two,
-      paddingVertical: Spacing.half,
-      borderRadius: Radius.xs,
-    },
-    adFreeText: {
-      color: theme.success,
-      fontSize: FontSize.xs,
-      fontWeight: '700',
+      color: theme.accentGlow,
+      fontFamily: Fonts?.serif,
+      fontSize: FontSize.lg,
+      fontWeight: '800',
+      letterSpacing: 2,
+      textShadowColor: theme.accent,
+      textShadowOffset: { width: 0, height: 0 },
+      textShadowRadius: 8,
     },
     actionsRow: {
       flexDirection: 'row',
@@ -123,6 +130,8 @@ function createStyles(theme: ReturnType<typeof useTheme>) {
       width: YOUTUBE_LAYOUT.ICON_LG,
       height: YOUTUBE_LAYOUT.ICON_LG,
       borderRadius: Radius.full,
+      borderWidth: YOUTUBE_LAYOUT.BORDER_WIDTH,
+      borderColor: theme.accent,
     },
   });
 }

@@ -1,14 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Tabs, useRouter } from 'expo-router';
-import { Pressable, StyleSheet } from 'react-native';
+import { Tabs } from 'expo-router';
 
-import { Spacing } from '@/constants/theme';
 import { YOUTUBE_LAYOUT } from '@/features/youtube/constants/youtube.constants';
 import { useTheme } from '@/hooks/use-theme';
 
 export default function TabsLayout() {
   const theme = useTheme();
-  const router = useRouter();
 
   return (
     <Tabs
@@ -79,34 +76,9 @@ export default function TabsLayout() {
         name="watch/[id]"
         options={{
           href: null,
-          headerShown: true,
-          title: 'Đang phát',
-          headerStyle: {
-            backgroundColor: theme.background,
-          },
-          headerTintColor: theme.text,
-          headerLeft: () => (
-            <Pressable
-              onPress={() => router.back()}
-              style={styles.backButton}
-              accessibilityRole="button"
-              accessibilityLabel="Quay lại">
-              <Ionicons
-                name="arrow-back"
-                size={YOUTUBE_LAYOUT.ICON_LG}
-                color={theme.text}
-              />
-            </Pressable>
-          ),
+          headerShown: false,
         }}
       />
     </Tabs>
   );
 }
-
-const styles = StyleSheet.create({
-  backButton: {
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-  },
-});
