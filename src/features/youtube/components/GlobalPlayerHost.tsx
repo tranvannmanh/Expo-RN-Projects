@@ -1,25 +1,22 @@
 import { Ionicons } from '@expo/vector-icons';
-import {
-  activateKeepAwakeAsync,
-  deactivateKeepAwake,
-} from 'expo-keep-awake';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { usePathname, useRouter } from 'expo-router';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import {
-  Pressable,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
+	Pressable,
+	StyleSheet,
+	Text,
+	useWindowDimensions,
+	View,
 } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
-  Easing,
-  runOnJS,
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
+	Easing,
+	runOnJS,
+	useAnimatedStyle,
+	useSharedValue,
+	withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, type WebViewNavigation } from 'react-native-webview';
@@ -67,11 +64,14 @@ true;
 `;
 
 const COMPACT_FIT_STYLE_CSS =
-  'html, body, #player, .html5-video-player, .html5-video-container { width: 100vw !important; height: 100vh !important; min-width: 0 !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; overflow: hidden !important; background: #000 !important; } video, video.video-stream, video.html5-main-video { position: fixed !important; top: 0 !important; left: 0 !important; width: 100vw !important; height: 100vh !important; object-fit: contain !important; transform: none !important; } .ytp-chrome-top, .ytp-chrome-bottom, .ytp-gradient-top, .ytp-gradient-bottom, .ytp-watermark, .ytp-pause-overlay { display: none !important; }';
+	'html, body, #player, .html5-video-player, .html5-video-container { width: 100vw !important; height: 100vh !important; min-width: 0 !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; overflow: hidden !important; background: #000 !important; } video, video.video-stream, video.html5-main-video { position: fixed !important; top: 0 !important; left: 0 !important; width: 100vw !important; height: 100vh !important; object-fit: contain !important; transform: none !important; } .ytp-chrome-top, .ytp-chrome-bottom, .ytp-gradient-top, .ytp-gradient-bottom, .ytp-watermark, .ytp-pause-overlay { display: none !important; }';
 
-function buildLayoutSyncJs(compactFit: boolean): string {
-  const escapedCss = JSON.stringify(COMPACT_FIT_STYLE_CSS);
-  return `
+function buildLayoutSyncJs(
+	compactFit: boolean,
+	shouldAutoResume: boolean,
+): string {
+	const escapedCss = JSON.stringify(COMPACT_FIT_STYLE_CSS);
+	return `
 (function() {
   var id = 'pt-compact-fit-style';
   var existing = document.getElementById(id);
@@ -86,16 +86,38 @@ function buildLayoutSyncJs(compactFit: boolean): string {
     existing.remove();
   }
   window.dispatchEvent(new Event('resize'));
+  if (${shouldAutoResume ? 'true' : 'false'}) {
+    var v = document.querySelector('video');
+    if (v && !v.ended && v.paused) {
+      v.play().catch(function() {});
+    }
+  }
+})();
+true;
+`;
+}
+
+function buildSetPlaybackJs(shouldPlay: boolean): string {
+	return `
+(function() {
+  var play = ${shouldPlay ? 'true' : 'false'};
+  var p = document.getElementById('movie_player');
+  try {
+    if (p) {
+      if (play && typeof p.playVideo === 'function') {
+        p.playVideo();
+      } else if (!play && typeof p.pauseVideo === 'function') {
+        p.pauseVideo();
+      }
+    }
+  } catch (e) {}
   var v = document.querySelector('video');
-  if (!v || v.ended) return;
-  v.style.opacity = '0.999';
-  requestAnimationFrame(function() {
-    v.style.opacity = '1';
-  });
-  if (v.paused) {
-    v.play().catch(function() {});
-  } else if (v.readyState >= 2 && v.currentTime > 0.05) {
-    v.currentTime = v.currentTime - 0.01;
+  if (v) {
+    if (play) {
+      v.play().catch(function() {});
+    } else {
+      v.pause();
+    }
   }
 })();
 true;
@@ -111,6 +133,16 @@ const VIDEO_END_OBSERVER_JS = `
     var v = document.querySelector('video');
     if (v && !v.__ptBound) {
       v.__ptBound = true;
+      v.addEventListener('play', function() {
+        if (window.ReactNativeWebView) {
+          window.ReactNativeWebView.postMessage('VIDEO_PLAYING');
+        }
+      });
+      v.addEventListener('pause', function() {
+        if (!v.ended && window.ReactNativeWebView) {
+          window.ReactNativeWebView.postMessage('VIDEO_PAUSED');
+        }
+      });
       v.addEventListener('ended', function() {
         if (!sent && window.ReactNativeWebView) {
           sent = true;
@@ -126,481 +158,494 @@ true;
 `;
 
 function extractYoutubeVideoId(url: string): string | null {
-  const watchMatch = url.match(/[?&]v=([a-zA-Z0-9_-]{6,})/);
-  if (watchMatch?.[1]) {
-    return watchMatch[1];
-  }
-  const shortMatch = url.match(
-    /(?:youtu\.be\/|youtube\.com\/(?:embed|shorts)\/)([a-zA-Z0-9_-]{6,})/
-  );
-  if (shortMatch?.[1]) {
-    return shortMatch[1];
-  }
-  return null;
+	const watchMatch = url.match(/[?&]v=([a-zA-Z0-9_-]{6,})/);
+	if (watchMatch?.[1]) {
+		return watchMatch[1];
+	}
+	const shortMatch = url.match(
+		/(?:youtu\.be\/|youtube\.com\/(?:embed|shorts)\/)([a-zA-Z0-9_-]{6,})/,
+	);
+	if (shortMatch?.[1]) {
+		return shortMatch[1];
+	}
+	return null;
 }
 
 function extractYoutubeChannelId(url: string): string | null {
-  const match = url.match(/youtube\.com\/channel\/(UC[a-zA-Z0-9_-]+)/);
-  return match?.[1] ?? null;
+	const match = url.match(/youtube\.com\/channel\/(UC[a-zA-Z0-9_-]+)/);
+	return match?.[1] ?? null;
 }
 
 export function GlobalPlayerHost() {
-  const activeVideoId = usePlayerStore((state) => state.activeVideoId);
+	const activeVideoId = usePlayerStore((state) => state.activeVideoId);
 
-  if (!activeVideoId) {
-    return null;
-  }
+	if (!activeVideoId) {
+		return null;
+	}
 
-  return <ActiveGlobalPlayer activeVideoId={activeVideoId} />;
+	return <ActiveGlobalPlayer activeVideoId={activeVideoId} />;
 }
 
 interface ActiveGlobalPlayerProps {
-  activeVideoId: string;
+	activeVideoId: string;
 }
 
 function ActiveGlobalPlayer({ activeVideoId }: ActiveGlobalPlayerProps) {
-  const pathname = usePathname();
-  const router = useRouter();
-  const theme = useTheme();
-  const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+	const pathname = usePathname();
+	const router = useRouter();
+	const theme = useTheme();
+	const insets = useSafeAreaInsets();
+	const { width, height } = useWindowDimensions();
 
-  const activeMixId = usePlayerStore((state) => state.activeMixId);
-  const playerMode = usePlayerStore((state) => state.playerMode);
-  const autoPlayNext = usePlayerStore((state) => state.autoPlayNext);
-  const openVideo = usePlayerStore((state) => state.openVideo);
-  const closePlayer = usePlayerStore((state) => state.closePlayer);
+	const activeMixId = usePlayerStore((state) => state.activeMixId);
+	const playerMode = usePlayerStore((state) => state.playerMode);
+	const autoPlayNext = usePlayerStore((state) => state.autoPlayNext);
+	const openVideo = usePlayerStore((state) => state.openVideo);
+	const closePlayer = usePlayerStore((state) => state.closePlayer);
 
-  const isOnWatchScreen = pathname.startsWith('/watch/');
-  const portraitTop = insets.top + YOUTUBE_LAYOUT.HEADER_HEIGHT;
-  const portraitHeight = Math.round(
-    width / YOUTUBE_LAYOUT.THUMBNAIL_ASPECT_RATIO
-  );
-  const pipSourceRect = useMemo(
-    () =>
-      isOnWatchScreen
-        ? width > height
-          ? { left: 0, top: 0, width, height }
-          : { left: 0, top: portraitTop, width, height: portraitHeight }
-        : undefined,
-    [isOnWatchScreen, width, height, portraitTop, portraitHeight]
-  );
+	const isOnWatchScreen = pathname.startsWith('/watch/');
+	const portraitTop = insets.top + YOUTUBE_LAYOUT.HEADER_HEIGHT;
+	const portraitHeight = Math.round(
+		width / YOUTUBE_LAYOUT.THUMBNAIL_ASPECT_RATIO,
+	);
+	const pipSourceRect = useMemo(
+		() =>
+			isOnWatchScreen
+				? width > height
+					? { left: 0, top: 0, width, height }
+					: { left: 0, top: portraitTop, width, height: portraitHeight }
+				: undefined,
+		[isOnWatchScreen, width, height, portraitTop, portraitHeight],
+	);
 
-  const { isInPipMode } = useAndroidPip(true, pipSourceRect);
-  const isLandscape = !isInPipMode && isOnWatchScreen && width > height;
-  const isMini = !isInPipMode && !isOnWatchScreen;
+	const webViewRef = useRef<WebView | null>(null);
+	const isPausedByUserRef = useRef(false);
 
-  const videoQuery = useVideoDetails(activeVideoId);
-  const mixQuery = useMixPlaylist(activeVideoId, activeMixId ?? undefined);
-  const webViewRef = useRef<WebView | null>(null);
+	const handlePipPlayPauseToggle = useCallback((shouldPlay: boolean) => {
+		isPausedByUserRef.current = !shouldPlay;
+		webViewRef.current?.injectJavaScript(buildSetPlaybackJs(shouldPlay));
+	}, []);
 
-  const isCompactFit = isInPipMode || isMini;
+	const { isInPipMode, setPlayingState } = useAndroidPip(
+		true,
+		pipSourceRect,
+		handlePipPlayPauseToggle,
+	);
+	const isLandscape = !isInPipMode && isOnWatchScreen && width > height;
+	const isMini = !isInPipMode && !isOnWatchScreen;
 
-  useEffect(() => {
-    const script = buildLayoutSyncJs(isCompactFit);
-    webViewRef.current?.injectJavaScript(script);
-    const timer = setTimeout(() => {
-      webViewRef.current?.injectJavaScript(script);
-    }, 180);
-    return () => clearTimeout(timer);
-  }, [isCompactFit, width, height, activeVideoId]);
+	const videoQuery = useVideoDetails(activeVideoId);
+	const mixQuery = useMixPlaylist(activeVideoId, activeMixId ?? undefined);
+	const isCompactFit = isInPipMode || isMini;
 
-  useEffect(() => {
-    void activateKeepAwakeAsync(KEEP_AWAKE_TAG);
-    return () => {
-      void deactivateKeepAwake(KEEP_AWAKE_TAG);
-    };
-  }, [activeVideoId]);
+	useEffect(() => {
+		isPausedByUserRef.current = false;
+		setPlayingState(true);
+	}, [activeVideoId, setPlayingState]);
 
-  // Shared offset from default bottom-right mini-player anchor
-  const offsetX = useSharedValue(0);
-  const offsetY = useSharedValue(0);
-  const dragStartX = useSharedValue(0);
-  const dragStartY = useSharedValue(0);
+	useEffect(() => {
+		const script = buildLayoutSyncJs(isCompactFit, !isPausedByUserRef.current);
+		webViewRef.current?.injectJavaScript(script);
+	}, [isCompactFit, activeVideoId]);
 
-  const minOffsetX = -(width - MINI_WIDTH - MINI_MARGIN * 2);
-  const maxOffsetX = 0;
-  const minOffsetY = -(
-    height -
-    TAB_BAR_HEIGHT -
-    insets.bottom -
-    insets.top -
-    MINI_HEIGHT -
-    MINI_MARGIN * 2
-  );
-  const maxOffsetY = 0;
+	useEffect(() => {
+		void activateKeepAwakeAsync(KEEP_AWAKE_TAG);
+		return () => {
+			void deactivateKeepAwake(KEEP_AWAKE_TAG);
+		};
+	}, [activeVideoId]);
 
-  const navigateToVideo = useCallback(
-    (nextId: string, mixId?: string) => {
-      openVideo(nextId, mixId);
-      if (isOnWatchScreen) {
-        router.replace({
-          pathname: '/watch/[id]',
-          params: mixId ? { id: nextId, mix: mixId } : { id: nextId },
-        });
-      }
-    },
-    [openVideo, isOnWatchScreen, router]
-  );
+	// Shared offset from default bottom-right mini-player anchor
+	const offsetX = useSharedValue(0);
+	const offsetY = useSharedValue(0);
+	const dragStartX = useSharedValue(0);
+	const dragStartY = useSharedValue(0);
 
-  const handleVideoEnded = useCallback(() => {
-    if (!autoPlayNext || !activeVideoId) {
-      return;
-    }
-    const mixData = mixQuery.data;
-    if (mixData && mixData.videos.length > 1) {
-      const idx = mixData.videos.findIndex((v) => v.id === activeVideoId);
-      const nextTrack =
-        idx >= 0 && idx + 1 < mixData.videos.length
-          ? mixData.videos[idx + 1]
-          : mixData.videos[0];
-      if (nextTrack && nextTrack.id !== activeVideoId) {
-        navigateToVideo(nextTrack.id, mixData.id);
-        return;
-      }
-    }
+	const minOffsetX = -(width - MINI_WIDTH - MINI_MARGIN * 2);
+	const maxOffsetX = 0;
+	const minOffsetY = -(
+		height -
+		TAB_BAR_HEIGHT -
+		insets.bottom -
+		insets.top -
+		MINI_HEIGHT -
+		MINI_MARGIN * 2
+	);
+	const maxOffsetY = 0;
 
-    const firstRelated = videoQuery.data?.relatedVideos[0];
-    if (firstRelated) {
-      navigateToVideo(firstRelated.id);
-    }
-  }, [
-    autoPlayNext,
-    activeVideoId,
-    mixQuery.data,
-    videoQuery.data?.relatedVideos,
-    navigateToVideo,
-  ]);
+	const navigateToVideo = useCallback(
+		(nextId: string, mixId?: string) => {
+			openVideo(nextId, mixId);
+			if (isOnWatchScreen) {
+				router.replace({
+					pathname: '/watch/[id]',
+					params: mixId ? { id: nextId, mix: mixId } : { id: nextId },
+				});
+			}
+		},
+		[openVideo, isOnWatchScreen, router],
+	);
 
-  const handleExitLandscape = useCallback(async () => {
-    await ScreenOrientation.lockAsync(
-      ScreenOrientation.OrientationLock.PORTRAIT_UP
-    );
-    await ScreenOrientation.unlockAsync();
-  }, []);
+	const handleVideoEnded = useCallback(() => {
+		if (!autoPlayNext || !activeVideoId) {
+			return;
+		}
+		const mixData = mixQuery.data;
+		if (mixData && mixData.videos.length > 1) {
+			const idx = mixData.videos.findIndex((v) => v.id === activeVideoId);
+			const nextTrack =
+				idx >= 0 && idx + 1 < mixData.videos.length
+					? mixData.videos[idx + 1]
+					: mixData.videos[0];
+			if (nextTrack && nextTrack.id !== activeVideoId) {
+				navigateToVideo(nextTrack.id, mixData.id);
+				return;
+			}
+		}
 
-  const handleExpandFromMini = useCallback(() => {
-    if (!activeVideoId) {
-      return;
-    }
-    router.push({
-      pathname: '/watch/[id]',
-      params: activeMixId
-        ? { id: activeVideoId, mix: activeMixId }
-        : { id: activeVideoId },
-    });
-  }, [activeVideoId, activeMixId, router]);
+		const firstRelated = videoQuery.data?.relatedVideos[0];
+		if (firstRelated) {
+			navigateToVideo(firstRelated.id);
+		}
+	}, [
+		autoPlayNext,
+		activeVideoId,
+		mixQuery.data,
+		videoQuery.data?.relatedVideos,
+		navigateToVideo,
+	]);
 
-  const miniGesture = useMemo(() => {
-    const pan = Gesture.Pan()
-      .minDistance(6)
-      .onStart(() => {
-        dragStartX.value = offsetX.value;
-        dragStartY.value = offsetY.value;
-      })
-      .onUpdate((event) => {
-        const nextX = dragStartX.value + event.translationX;
-        const nextY = dragStartY.value + event.translationY;
-        offsetX.value = Math.max(minOffsetX, Math.min(maxOffsetX, nextX));
-        offsetY.value = Math.max(minOffsetY, Math.min(maxOffsetY, nextY));
-      })
-      .onEnd(() => {
-        const snapTargetX = offsetX.value < minOffsetX / 2 ? minOffsetX : 0;
-        const timingConfig = {
-          duration: 180,
-          easing: Easing.out(Easing.cubic),
-        };
-        offsetX.value = withTiming(snapTargetX, timingConfig);
-        offsetY.value = withTiming(
-          Math.max(minOffsetY, Math.min(maxOffsetY, offsetY.value)),
-          timingConfig
-        );
-      });
+	const handleExitLandscape = useCallback(async () => {
+		await ScreenOrientation.lockAsync(
+			ScreenOrientation.OrientationLock.PORTRAIT_UP,
+		);
+		await ScreenOrientation.unlockAsync();
+	}, []);
 
-    const tap = Gesture.Tap().onEnd(() => {
-      runOnJS(handleExpandFromMini)();
-    });
+	const handleExpandFromMini = useCallback(() => {
+		if (!activeVideoId) {
+			return;
+		}
+		router.push({
+			pathname: '/watch/[id]',
+			params: activeMixId
+				? { id: activeVideoId, mix: activeMixId }
+				: { id: activeVideoId },
+		});
+	}, [activeVideoId, activeMixId, router]);
 
-    return Gesture.Exclusive(pan, tap);
-  }, [
-    dragStartX,
-    dragStartY,
-    offsetX,
-    offsetY,
-    minOffsetX,
-    maxOffsetX,
-    minOffsetY,
-    maxOffsetY,
-    handleExpandFromMini,
-  ]);
+	const miniGesture = useMemo(() => {
+		const pan = Gesture.Pan()
+			.minDistance(6)
+			.onStart(() => {
+				dragStartX.value = offsetX.value;
+				dragStartY.value = offsetY.value;
+			})
+			.onUpdate((event) => {
+				const nextX = dragStartX.value + event.translationX;
+				const nextY = dragStartY.value + event.translationY;
+				offsetX.value = Math.max(minOffsetX, Math.min(maxOffsetX, nextX));
+				offsetY.value = Math.max(minOffsetY, Math.min(maxOffsetY, nextY));
+			})
+			.onEnd(() => {
+				const snapTargetX = offsetX.value < minOffsetX / 2 ? minOffsetX : 0;
+				const timingConfig = {
+					duration: 180,
+					easing: Easing.out(Easing.cubic),
+				};
+				offsetX.value = withTiming(snapTargetX, timingConfig);
+				offsetY.value = withTiming(
+					Math.max(minOffsetY, Math.min(maxOffsetY, offsetY.value)),
+					timingConfig,
+				);
+			});
 
-  const animatedMiniStyle = useAnimatedStyle(() => {
-    if (!isMini) {
-      return { transform: [] };
-    }
-    return {
-      transform: [
-        { translateX: offsetX.value },
-        { translateY: offsetY.value },
-      ],
-    };
-  }, [isMini]);
+		const tap = Gesture.Tap().onEnd(() => {
+			runOnJS(handleExpandFromMini)();
+		});
 
-  const styles = useMemo(
-    () =>
-      createStyles(
-        theme,
-        width,
-        insets.top,
-        insets.bottom,
-        insets.right
-      ),
-    [theme, width, insets.top, insets.bottom, insets.right]
-  );
+		return Gesture.Exclusive(pan, tap);
+	}, [
+		dragStartX,
+		dragStartY,
+		offsetX,
+		offsetY,
+		minOffsetX,
+		maxOffsetX,
+		minOffsetY,
+		maxOffsetY,
+		handleExpandFromMini,
+	]);
 
-  const safeId = encodeURIComponent(activeVideoId);
-  const embedUrl = `https://www.youtube.com/embed/${safeId}?autoplay=1&playsinline=1&rel=0&modestbranding=1&fs=1`;
-  const mobileUrl = `https://m.youtube.com/watch?v=${safeId}`;
+	const animatedMiniStyle = useAnimatedStyle(() => {
+		if (!isMini) {
+			return { transform: [] };
+		}
+		return {
+			transform: [{ translateX: offsetX.value }, { translateY: offsetY.value }],
+		};
+	}, [isMini]);
 
-  const handleShouldStartLoad = (request: WebViewNavigation): boolean => {
-    const url = request.url;
-    if (!url || url === 'about:blank') {
-      return true;
-    }
+	const styles = useMemo(
+		() => createStyles(theme, width, insets.top, insets.bottom, insets.right),
+		[theme, width, insets.top, insets.bottom, insets.right],
+	);
 
-    const nextVideoId = extractYoutubeVideoId(url);
-    if (nextVideoId && nextVideoId !== activeVideoId) {
-      navigateToVideo(nextVideoId);
-      return false;
-    }
+	const safeId = encodeURIComponent(activeVideoId);
+	const embedUrl = `https://www.youtube.com/embed/${safeId}?autoplay=1&playsinline=1&rel=0&modestbranding=1&fs=1&enablejsapi=1`;
+	const mobileUrl = `https://m.youtube.com/watch?v=${safeId}`;
 
-    const channelId = extractYoutubeChannelId(url);
-    if (channelId) {
-      router.push({ pathname: '/channel/[id]', params: { id: channelId } });
-      return false;
-    }
+	const handleShouldStartLoad = (request: WebViewNavigation): boolean => {
+		const url = request.url;
+		if (!url || url === 'about:blank') {
+			return true;
+		}
 
-    if (playerMode === 'embed') {
-      const isCurrentEmbed =
-        url.includes(`/embed/${activeVideoId}`) ||
-        url.startsWith('https://www.youtube.com/embed/') ||
-        url.startsWith('https://accounts.google.com');
-      if (
-        !isCurrentEmbed &&
-        (url.includes('youtube.com/watch') ||
-          url.includes('m.youtube.com') ||
-          url.includes('youtu.be/'))
-      ) {
-        return false;
-      }
-    }
+		const nextVideoId = extractYoutubeVideoId(url);
+		if (nextVideoId && nextVideoId !== activeVideoId) {
+			navigateToVideo(nextVideoId);
+			return false;
+		}
 
-    return true;
-  };
+		const channelId = extractYoutubeChannelId(url);
+		if (channelId) {
+			router.push({ pathname: '/channel/[id]', params: { id: channelId } });
+			return false;
+		}
 
-  const containerStyle =
-    isInPipMode || isLandscape
-      ? styles.containerLandscape
-      : isMini
-        ? styles.containerMini
-        : styles.containerPortrait;
+		if (playerMode === 'embed') {
+			const isCurrentEmbed =
+				url.includes(`/embed/${activeVideoId}`) ||
+				url.startsWith('https://www.youtube.com/embed/') ||
+				url.startsWith('https://accounts.google.com');
+			if (
+				!isCurrentEmbed &&
+				(url.includes('youtube.com/watch') ||
+					url.includes('m.youtube.com') ||
+					url.includes('youtu.be/'))
+			) {
+				return false;
+			}
+		}
 
-  return (
-    <Animated.View
-      style={[containerStyle, animatedMiniStyle]}
-      pointerEvents="box-none">
-      {isMini ? (
-        <View style={styles.miniHeaderBar}>
-          <GestureDetector gesture={miniGesture}>
-            <View style={styles.miniTitleArea}>
-              <Text style={styles.miniTitle} numberOfLines={1}>
-                {videoQuery.data?.title ?? 'Đang phát'}
-              </Text>
-            </View>
-          </GestureDetector>
-          <Pressable
-            onPress={closePlayer}
-            style={styles.miniCloseButton}
-            accessibilityRole="button"
-            accessibilityLabel="Đóng video thu nhỏ">
-            <Ionicons
-              name="close"
-              size={YOUTUBE_LAYOUT.ICON_SM}
-              color={theme.text}
-            />
-          </Pressable>
-        </View>
-      ) : null}
+		return true;
+	};
 
-      <View style={styles.videoWrapper}>
-        <WebView
-          ref={webViewRef}
-          key={`${playerMode}-${activeVideoId}`}
-          style={styles.webview}
-          source={
-            playerMode === 'embed'
-              ? {
-                  uri: embedUrl,
-                  headers: { Referer: APP_REFERER },
-                }
-              : { uri: mobileUrl }
-          }
-          injectedJavaScriptBeforeContentLoaded={KEEP_PLAYING_BEFORE_LOAD_JS}
-          injectedJavaScript={
-            playerMode === 'mobile'
-              ? `${MOBILE_WEB_PLAYER_CSS}\n${VIDEO_END_OBSERVER_JS}`
-              : VIDEO_END_OBSERVER_JS
-          }
-          onLoadEnd={() => {
-            if (isCompactFit) {
-              webViewRef.current?.injectJavaScript(buildLayoutSyncJs(true));
-            }
-          }}
-          onMessage={(event) => {
-            if (event.nativeEvent.data === 'VIDEO_ENDED') {
-              handleVideoEnded();
-            }
-          }}
-          onShouldStartLoadWithRequest={handleShouldStartLoad}
-          onNavigationStateChange={(navState) => {
-            const nextVideoId = extractYoutubeVideoId(navState.url);
-            if (nextVideoId && nextVideoId !== activeVideoId) {
-              navigateToVideo(nextVideoId);
-            }
-          }}
-          javaScriptEnabled
-          domStorageEnabled
-          allowsFullscreenVideo
-          allowsInlineMediaPlayback
-          mediaPlaybackRequiresUserAction={false}
-          originWhitelist={['*']}
-          setSupportMultipleWindows={false}
-        />
+	const containerStyle =
+		isInPipMode || isLandscape
+			? styles.containerLandscape
+			: isMini
+				? styles.containerMini
+				: styles.containerPortrait;
 
-        {isLandscape ? (
-          <Pressable
-            onPress={() => {
-              void handleExitLandscape();
-            }}
-            style={styles.exitLandscapeButton}
-            accessibilityRole="button"
-            accessibilityLabel="Thu nhỏ màn hình dọc">
-            <Ionicons
-              name="contract-outline"
-              size={YOUTUBE_LAYOUT.ICON_MD}
-              color={theme.badgeText}
-            />
-          </Pressable>
-        ) : null}
+	return (
+		<Animated.View
+			style={[containerStyle, animatedMiniStyle]}
+			pointerEvents="box-none"
+		>
+			{isMini ? (
+				<View style={styles.miniHeaderBar}>
+					<GestureDetector gesture={miniGesture}>
+						<View style={styles.miniTitleArea}>
+							<Text style={styles.miniTitle} numberOfLines={1}>
+								{videoQuery.data?.title ?? 'Đang phát'}
+							</Text>
+						</View>
+					</GestureDetector>
+					<Pressable
+						onPress={closePlayer}
+						style={styles.miniCloseButton}
+						accessibilityRole="button"
+						accessibilityLabel="Đóng video thu nhỏ"
+					>
+						<Ionicons
+							name="close"
+							size={YOUTUBE_LAYOUT.ICON_SM}
+							color={theme.text}
+						/>
+					</Pressable>
+				</View>
+			) : null}
 
-        {isMini ? (
-          <GestureDetector gesture={miniGesture}>
-            <View style={styles.miniDragOverlay} />
-          </GestureDetector>
-        ) : null}
-      </View>
-    </Animated.View>
-  );
+			<View style={styles.videoWrapper}>
+				<WebView
+					ref={webViewRef}
+					key={`${playerMode}-${activeVideoId}`}
+					style={styles.webview}
+					source={
+						playerMode === 'embed'
+							? {
+									uri: embedUrl,
+									headers: { Referer: APP_REFERER },
+								}
+							: { uri: mobileUrl }
+					}
+					injectedJavaScriptBeforeContentLoaded={KEEP_PLAYING_BEFORE_LOAD_JS}
+					injectedJavaScript={
+						playerMode === 'mobile'
+							? `${MOBILE_WEB_PLAYER_CSS}\n${VIDEO_END_OBSERVER_JS}`
+							: VIDEO_END_OBSERVER_JS
+					}
+					onLoadEnd={() => {
+						if (isCompactFit) {
+							webViewRef.current?.injectJavaScript(
+								buildLayoutSyncJs(true, !isPausedByUserRef.current),
+							);
+						}
+					}}
+					onMessage={(event) => {
+						const msg = event.nativeEvent.data;
+						if (msg === 'VIDEO_ENDED') {
+							handleVideoEnded();
+						} else if (msg === 'VIDEO_PLAYING') {
+							isPausedByUserRef.current = false;
+							setPlayingState(true);
+						} else if (msg === 'VIDEO_PAUSED') {
+							isPausedByUserRef.current = true;
+							setPlayingState(false);
+						}
+					}}
+					onShouldStartLoadWithRequest={handleShouldStartLoad}
+					onNavigationStateChange={(navState) => {
+						const nextVideoId = extractYoutubeVideoId(navState.url);
+						if (nextVideoId && nextVideoId !== activeVideoId) {
+							navigateToVideo(nextVideoId);
+						}
+					}}
+					javaScriptEnabled
+					domStorageEnabled
+					allowsFullscreenVideo
+					allowsInlineMediaPlayback
+					mediaPlaybackRequiresUserAction={false}
+					originWhitelist={['*']}
+					setSupportMultipleWindows={false}
+				/>
+
+				{isLandscape ? (
+					<Pressable
+						onPress={() => {
+							void handleExitLandscape();
+						}}
+						style={styles.exitLandscapeButton}
+						accessibilityRole="button"
+						accessibilityLabel="Thu nhỏ màn hình dọc"
+					>
+						<Ionicons
+							name="contract-outline"
+							size={YOUTUBE_LAYOUT.ICON_MD}
+							color={theme.badgeText}
+						/>
+					</Pressable>
+				) : null}
+
+				{isMini ? (
+					<GestureDetector gesture={miniGesture}>
+						<View style={styles.miniDragOverlay} />
+					</GestureDetector>
+				) : null}
+			</View>
+		</Animated.View>
+	);
 }
 
 function createStyles(
-  theme: ReturnType<typeof useTheme>,
-  windowWidth: number,
-  insetTop: number,
-  insetBottom: number,
-  insetRight: number
+	theme: ReturnType<typeof useTheme>,
+	windowWidth: number,
+	insetTop: number,
+	insetBottom: number,
+	insetRight: number,
 ) {
-  const portraitPlayerHeight = Math.round(
-    windowWidth / YOUTUBE_LAYOUT.THUMBNAIL_ASPECT_RATIO
-  );
+	const portraitPlayerHeight = Math.round(
+		windowWidth / YOUTUBE_LAYOUT.THUMBNAIL_ASPECT_RATIO,
+	);
 
-  return StyleSheet.create({
-    containerPortrait: {
-      position: 'absolute',
-      top: insetTop + YOUTUBE_LAYOUT.HEADER_HEIGHT,
-      left: 0,
-      width: windowWidth,
-      height: portraitPlayerHeight,
-      backgroundColor: theme.playerBackground,
-      zIndex: 20,
-    },
-    containerLandscape: {
-      position: 'absolute',
-      top: 0,
-      right: 0,
-      bottom: 0,
-      left: 0,
-      backgroundColor: theme.playerBackground,
-      zIndex: 50,
-    },
-    containerMini: {
-      position: 'absolute',
-      right: MINI_MARGIN,
-      bottom: TAB_BAR_HEIGHT + insetBottom + MINI_MARGIN,
-      width: MINI_WIDTH,
-      height: MINI_HEIGHT,
-      borderRadius: Radius.md,
-      overflow: 'hidden',
-      backgroundColor: theme.playerBackground,
-      borderWidth: 1.5,
-      borderColor: theme.accent,
-      zIndex: 40,
-      elevation: 10,
-      shadowColor: theme.accentGlow,
-      shadowOpacity: 0.45,
-      shadowRadius: 8,
-      shadowOffset: { width: 0, height: 4 },
-    },
-    videoWrapper: {
-      flex: 1,
-      position: 'relative',
-      backgroundColor: theme.playerBackground,
-    },
-    webview: {
-      flex: 1,
-      backgroundColor: theme.playerBackground,
-    },
-    miniHeaderBar: {
-      height: MINI_HEADER_HEIGHT,
-      flexDirection: 'row',
-      alignItems: 'center',
-      backgroundColor: theme.backgroundElement,
-      borderBottomWidth: YOUTUBE_LAYOUT.BORDER_WIDTH,
-      borderBottomColor: theme.border,
-      paddingLeft: Spacing.two,
-      paddingRight: Spacing.one,
-      gap: Spacing.one,
-    },
-    miniTitleArea: {
-      flex: 1,
-      justifyContent: 'center',
-      height: '100%',
-    },
-    miniTitle: {
-      color: theme.text,
-      fontSize: FontSize.xs,
-      fontWeight: '600',
-    },
-    exitLandscapeButton: {
-      position: 'absolute',
-      top: Math.max(insetTop, Spacing.three),
-      right: Math.max(insetRight, Spacing.three),
-      backgroundColor: theme.badgeBackground,
-      padding: Spacing.two,
-      borderRadius: Radius.full,
-    },
-    miniDragOverlay: {
-      position: 'absolute',
-      top: 0,
-      right: 0,
-      bottom: 0,
-      left: 0,
-    },
-    miniCloseButton: {
-      padding: Spacing.one,
-      borderRadius: Radius.full,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-  });
+	return StyleSheet.create({
+		containerPortrait: {
+			position: 'absolute',
+			top: insetTop + YOUTUBE_LAYOUT.HEADER_HEIGHT,
+			left: 0,
+			width: windowWidth,
+			height: portraitPlayerHeight,
+			backgroundColor: theme.playerBackground,
+			zIndex: 20,
+		},
+		containerLandscape: {
+			position: 'absolute',
+			top: 0,
+			right: 0,
+			bottom: 0,
+			left: 0,
+			backgroundColor: theme.playerBackground,
+			zIndex: 50,
+		},
+		containerMini: {
+			position: 'absolute',
+			right: MINI_MARGIN,
+			bottom: TAB_BAR_HEIGHT + insetBottom + MINI_MARGIN,
+			width: MINI_WIDTH,
+			height: MINI_HEIGHT,
+			borderRadius: Radius.xs,
+			overflow: 'hidden',
+			backgroundColor: theme.playerBackground,
+			borderWidth: 1.5,
+			borderColor: theme.accent,
+			zIndex: 40,
+			elevation: 10,
+			shadowColor: theme.accentGlow,
+			shadowOpacity: 0.45,
+			shadowRadius: 8,
+			shadowOffset: { width: 0, height: 4 },
+		},
+		videoWrapper: {
+			flex: 1,
+			position: 'relative',
+			backgroundColor: theme.playerBackground,
+		},
+		webview: {
+			flex: 1,
+			backgroundColor: theme.playerBackground,
+		},
+		miniHeaderBar: {
+			height: MINI_HEADER_HEIGHT,
+			flexDirection: 'row',
+			alignItems: 'center',
+			backgroundColor: theme.backgroundElement,
+			borderBottomWidth: YOUTUBE_LAYOUT.BORDER_WIDTH,
+			borderBottomColor: theme.border,
+			paddingLeft: Spacing.two,
+			paddingRight: Spacing.one,
+			gap: Spacing.one,
+		},
+		miniTitleArea: {
+			flex: 1,
+			justifyContent: 'center',
+			height: '100%',
+		},
+		miniTitle: {
+			color: theme.text,
+			fontSize: FontSize.xs,
+			fontWeight: '600',
+		},
+		exitLandscapeButton: {
+			position: 'absolute',
+			top: Math.max(insetTop, Spacing.three),
+			right: Math.max(insetRight, Spacing.three),
+			backgroundColor: theme.badgeBackground,
+			padding: Spacing.two,
+			borderRadius: Radius.full,
+		},
+		miniDragOverlay: {
+			position: 'absolute',
+			top: 0,
+			right: 0,
+			bottom: 0,
+			left: 0,
+		},
+		miniCloseButton: {
+			padding: Spacing.one,
+			borderRadius: Radius.full,
+			alignItems: 'center',
+			justifyContent: 'center',
+		},
+	});
 }

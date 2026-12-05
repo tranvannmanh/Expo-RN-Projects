@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   DeviceEventEmitter,
   NativeModules,
@@ -16,6 +16,7 @@ interface PipNativeModule {
     rightPx: number,
     bottomPx: number
   ) => void;
+  setPlayingState: (playing: boolean) => void;
   enterPipMode: () => void;
 }
 
@@ -30,12 +31,15 @@ const nativePip = NativeModules.PipModule as PipNativeModule | undefined;
 
 export function useAndroidPip(
   hasActiveVideo: boolean,
-  sourceRect?: PipSourceRect
+  sourceRect?: PipSourceRect,
+  onPlayPauseToggle?: (shouldPlay: boolean) => void
 ) {
   const backgroundPlayback = useYoutubeStore(
     (state) => state.backgroundPlayback
   );
   const [isInPipMode, setIsInPipMode] = useState(false);
+  const onToggleRef = useRef(onPlayPauseToggle);
+  onToggleRef.current = onPlayPauseToggle;
 
   const leftPx = sourceRect
     ? PixelRatio.getPixelSizeForLayoutSize(sourceRect.left)
@@ -85,15 +89,28 @@ export function useAndroidPip(
     if (Platform.OS !== 'android') {
       return;
     }
-    const subscription = DeviceEventEmitter.addListener(
+    const pipSub = DeviceEventEmitter.addListener(
       'onPipModeChanged',
       (inPip: unknown) => {
         setIsInPipMode(Boolean(inPip));
       }
     );
+    const toggleSub = DeviceEventEmitter.addListener(
+      'onPipPlayPauseToggle',
+      (shouldPlay: unknown) => {
+        onToggleRef.current?.(Boolean(shouldPlay));
+      }
+    );
     return () => {
-      subscription.remove();
+      pipSub.remove();
+      toggleSub.remove();
     };
+  }, []);
+
+  const setPlayingState = useCallback((playing: boolean) => {
+    if (Platform.OS === 'android' && nativePip?.setPlayingState) {
+      nativePip.setPlayingState(playing);
+    }
   }, []);
 
   const enterPipMode = useCallback(() => {
@@ -104,6 +121,7 @@ export function useAndroidPip(
 
   return {
     isInPipMode,
+    setPlayingState,
     enterPipMode,
   };
 }

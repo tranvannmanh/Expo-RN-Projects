@@ -33,6 +33,14 @@ class PipModule(reactContext: ReactApplicationContext) :
   }
 
   @ReactMethod
+  fun setPlayingState(playing: Boolean) {
+    val activity = reactApplicationContext.currentActivity as? MainActivity ?: return
+    activity.runOnUiThread {
+      activity.updatePlayingState(playing)
+    }
+  }
+
+  @ReactMethod
   fun enterPipMode() {
     val activity = reactApplicationContext.currentActivity as? MainActivity ?: return
     activity.runOnUiThread {
@@ -53,6 +61,20 @@ class PipModule(reactContext: ReactApplicationContext) :
         context
           .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
           .emit("onPipModeChanged", isInPipMode)
+      } catch (_: Exception) {
+        // Ignore if JS bridge is not ready
+      }
+    }
+
+    fun notifyPlayPauseToggle(shouldPlay: Boolean) {
+      val context = activeContext ?: return
+      if (!context.hasActiveReactInstance()) {
+        return
+      }
+      try {
+        context
+          .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
+          .emit("onPipPlayPauseToggle", shouldPlay)
       } catch (_: Exception) {
         // Ignore if JS bridge is not ready
       }
