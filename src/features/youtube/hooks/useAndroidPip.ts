@@ -18,6 +18,13 @@ interface PipNativeModule {
   ) => void;
   setPlayingState: (playing: boolean) => void;
   enterPipMode: () => void;
+  updateMediaNotification?: (
+    title: string,
+    artist: string,
+    thumbnailUrl: string,
+    isPlaying: boolean
+  ) => void;
+  stopMediaNotification?: () => void;
 }
 
 export interface PipSourceRect {
@@ -32,7 +39,9 @@ const nativePip = NativeModules.PipModule as PipNativeModule | undefined;
 export function useAndroidPip(
   hasActiveVideo: boolean,
   sourceRect?: PipSourceRect,
-  onPlayPauseToggle?: (shouldPlay: boolean) => void
+  onPlayPauseToggle?: (shouldPlay: boolean) => void,
+  onMediaNext?: () => void,
+  onMediaClose?: () => void
 ) {
   const backgroundPlayback = useYoutubeStore(
     (state) => state.backgroundPlayback
@@ -40,6 +49,10 @@ export function useAndroidPip(
   const [isInPipMode, setIsInPipMode] = useState(false);
   const onToggleRef = useRef(onPlayPauseToggle);
   onToggleRef.current = onPlayPauseToggle;
+  const onNextRef = useRef(onMediaNext);
+  onNextRef.current = onMediaNext;
+  const onCloseRef = useRef(onMediaClose);
+  onCloseRef.current = onMediaClose;
 
   const leftPx = sourceRect
     ? PixelRatio.getPixelSizeForLayoutSize(sourceRect.left)
@@ -82,6 +95,7 @@ export function useAndroidPip(
     }
     return () => {
       nativePip.setAutoEnterEnabled(false, 0, 0, 0, 0);
+      nativePip.stopMediaNotification?.();
     };
   }, []);
 
@@ -101,9 +115,17 @@ export function useAndroidPip(
         onToggleRef.current?.(Boolean(shouldPlay));
       }
     );
+    const nextSub = DeviceEventEmitter.addListener('onMediaNext', () => {
+      onNextRef.current?.();
+    });
+    const closeSub = DeviceEventEmitter.addListener('onMediaClose', () => {
+      onCloseRef.current?.();
+    });
     return () => {
       pipSub.remove();
       toggleSub.remove();
+      nextSub.remove();
+      closeSub.remove();
     };
   }, []);
 
@@ -119,9 +141,27 @@ export function useAndroidPip(
     }
   }, []);
 
+  const updateMediaNotification = useCallback(
+    (title: string, artist: string, thumbnailUrl: string, isPlaying: boolean) => {
+      if (Platform.OS === 'android' && nativePip?.updateMediaNotification) {
+        nativePip.updateMediaNotification(title, artist, thumbnailUrl, isPlaying);
+      }
+    },
+    []
+  );
+
+  const stopMediaNotification = useCallback(() => {
+    if (Platform.OS === 'android' && nativePip?.stopMediaNotification) {
+      nativePip.stopMediaNotification();
+    }
+  }, []);
+
   return {
     isInPipMode,
+    backgroundPlayback,
     setPlayingState,
     enterPipMode,
+    updateMediaNotification,
+    stopMediaNotification,
   };
 }

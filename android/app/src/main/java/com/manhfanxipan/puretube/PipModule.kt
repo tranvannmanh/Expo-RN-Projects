@@ -48,11 +48,32 @@ class PipModule(reactContext: ReactApplicationContext) :
     }
   }
 
+  @ReactMethod
+  fun updateMediaNotification(
+    title: String,
+    artist: String,
+    thumbnailUrl: String,
+    isPlaying: Boolean
+  ) {
+    val activity = reactApplicationContext.currentActivity as? MainActivity ?: return
+    activity.runOnUiThread {
+      activity.startOrUpdateMediaNotification(title, artist, thumbnailUrl, isPlaying)
+    }
+  }
+
+  @ReactMethod
+  fun stopMediaNotification() {
+    val activity = reactApplicationContext.currentActivity as? MainActivity ?: return
+    activity.runOnUiThread {
+      activity.stopMediaNotification()
+    }
+  }
+
   companion object {
     @Volatile
     private var activeContext: ReactApplicationContext? = null
 
-    fun notifyPipChanged(isInPipMode: Boolean) {
+    private fun emitEvent(name: String, payload: Any?) {
       val context = activeContext ?: return
       if (!context.hasActiveReactInstance()) {
         return
@@ -60,24 +81,26 @@ class PipModule(reactContext: ReactApplicationContext) :
       try {
         context
           .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
-          .emit("onPipModeChanged", isInPipMode)
+          .emit(name, payload)
       } catch (_: Exception) {
         // Ignore if JS bridge is not ready
       }
     }
 
+    fun notifyPipChanged(isInPipMode: Boolean) {
+      emitEvent("onPipModeChanged", isInPipMode)
+    }
+
     fun notifyPlayPauseToggle(shouldPlay: Boolean) {
-      val context = activeContext ?: return
-      if (!context.hasActiveReactInstance()) {
-        return
-      }
-      try {
-        context
-          .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
-          .emit("onPipPlayPauseToggle", shouldPlay)
-      } catch (_: Exception) {
-        // Ignore if JS bridge is not ready
-      }
+      emitEvent("onPipPlayPauseToggle", shouldPlay)
+    }
+
+    fun notifyMediaNext() {
+      emitEvent("onMediaNext", true)
+    }
+
+    fun notifyMediaClose() {
+      emitEvent("onMediaClose", true)
     }
   }
 }

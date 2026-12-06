@@ -77,6 +77,10 @@ export function MixQueueCard({
             value={autoPlayNext}
             onValueChange={onToggleAutoPlay}
             trackColor={{ false: theme.border, true: theme.accent }}
+            thumbColor={
+              autoPlayNext ? theme.accentForeground : theme.textSecondary
+            }
+            ios_backgroundColor={theme.border}
           />
         </View>
 

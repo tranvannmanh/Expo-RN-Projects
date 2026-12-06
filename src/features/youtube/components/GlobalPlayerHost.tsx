@@ -22,10 +22,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, type WebViewNavigation } from 'react-native-webview';
 
 import { FontSize, Radius, Spacing } from '@/constants/theme';
+import {
+	YOUTUBE_MOBILE_USER_AGENT,
+	YoutubeWatchHistoryReporter,
+} from '@/features/youtube/components/YoutubeHistorySync';
 import { YOUTUBE_LAYOUT } from '@/features/youtube/constants/youtube.constants';
 import { useAndroidPip } from '@/features/youtube/hooks/useAndroidPip';
 import { useMixPlaylist } from '@/features/youtube/hooks/useMixPlaylist';
 import { useVideoDetails } from '@/features/youtube/hooks/useVideoDetails';
+import { useLibraryStore } from '@/features/youtube/store/library.store';
 import { usePlayerStore } from '@/features/youtube/store/player.store';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -129,21 +134,28 @@ const VIDEO_END_OBSERVER_JS = `
   if (window.__playThingsEndBound) return;
   window.__playThingsEndBound = true;
   var sent = false;
+  var pauseTimer = null;
   function attach() {
     var v = document.querySelector('video');
     if (v && !v.__ptBound) {
       v.__ptBound = true;
       v.addEventListener('play', function() {
+        if (pauseTimer) { clearTimeout(pauseTimer); pauseTimer = null; }
         if (window.ReactNativeWebView) {
           window.ReactNativeWebView.postMessage('VIDEO_PLAYING');
         }
       });
       v.addEventListener('pause', function() {
-        if (!v.ended && window.ReactNativeWebView) {
-          window.ReactNativeWebView.postMessage('VIDEO_PAUSED');
-        }
+        if (pauseTimer) { clearTimeout(pauseTimer); }
+        pauseTimer = setTimeout(function() {
+          pauseTimer = null;
+          if (v.paused && !v.ended && window.ReactNativeWebView) {
+            window.ReactNativeWebView.postMessage('VIDEO_PAUSED');
+          }
+        }, 450);
       });
       v.addEventListener('ended', function() {
+        if (pauseTimer) { clearTimeout(pauseTimer); pauseTimer = null; }
         if (!sent && window.ReactNativeWebView) {
           sent = true;
           window.ReactNativeWebView.postMessage('VIDEO_ENDED');
@@ -202,6 +214,9 @@ function ActiveGlobalPlayer({ activeVideoId }: ActiveGlobalPlayerProps) {
 	const autoPlayNext = usePlayerStore((state) => state.autoPlayNext);
 	const openVideo = usePlayerStore((state) => state.openVideo);
 	const closePlayer = usePlayerStore((state) => state.closePlayer);
+	const webHistoryConnected = useLibraryStore(
+		(state) => state.webHistoryConnected,
+	);
 
 	const isOnWatchScreen = pathname.startsWith('/watch/');
 	const portraitTop = insets.top + YOUTUBE_LAYOUT.HEADER_HEIGHT;
@@ -220,16 +235,29 @@ function ActiveGlobalPlayer({ activeVideoId }: ActiveGlobalPlayerProps) {
 
 	const webViewRef = useRef<WebView | null>(null);
 	const isPausedByUserRef = useRef(false);
+	const playNextRef = useRef<() => void>(() => {});
 
 	const handlePipPlayPauseToggle = useCallback((shouldPlay: boolean) => {
 		isPausedByUserRef.current = !shouldPlay;
 		webViewRef.current?.injectJavaScript(buildSetPlaybackJs(shouldPlay));
 	}, []);
 
-	const { isInPipMode, setPlayingState } = useAndroidPip(
+	const handleMediaNext = useCallback(() => {
+		playNextRef.current();
+	}, []);
+
+	const {
+		isInPipMode,
+		backgroundPlayback,
+		setPlayingState,
+		updateMediaNotification,
+		stopMediaNotification,
+	} = useAndroidPip(
 		true,
 		pipSourceRect,
 		handlePipPlayPauseToggle,
+		handleMediaNext,
+		closePlayer,
 	);
 	const isLandscape = !isInPipMode && isOnWatchScreen && width > height;
 	const isMini = !isInPipMode && !isOnWatchScreen;
@@ -242,6 +270,32 @@ function ActiveGlobalPlayer({ activeVideoId }: ActiveGlobalPlayerProps) {
 		isPausedByUserRef.current = false;
 		setPlayingState(true);
 	}, [activeVideoId, setPlayingState]);
+
+	useEffect(() => {
+		if (!backgroundPlayback) {
+			stopMediaNotification();
+			return;
+		}
+		const title = videoQuery.data?.title || 'Đang phát';
+		const artist = videoQuery.data?.uploaderName || 'Play Things';
+		const thumbnailUrl =
+			videoQuery.data?.thumbnailUrl ||
+			`https://i.ytimg.com/vi/${activeVideoId}/hqdefault.jpg`;
+		updateMediaNotification(
+			title,
+			artist,
+			thumbnailUrl,
+			!isPausedByUserRef.current,
+		);
+	}, [
+		backgroundPlayback,
+		activeVideoId,
+		videoQuery.data?.title,
+		videoQuery.data?.uploaderName,
+		videoQuery.data?.thumbnailUrl,
+		updateMediaNotification,
+		stopMediaNotification,
+	]);
 
 	useEffect(() => {
 		const script = buildLayoutSyncJs(isCompactFit, !isPausedByUserRef.current);
@@ -286,8 +340,8 @@ function ActiveGlobalPlayer({ activeVideoId }: ActiveGlobalPlayerProps) {
 		[openVideo, isOnWatchScreen, router],
 	);
 
-	const handleVideoEnded = useCallback(() => {
-		if (!autoPlayNext || !activeVideoId) {
+	const playNextTrack = useCallback(() => {
+		if (!activeVideoId) {
 			return;
 		}
 		const mixData = mixQuery.data;
@@ -308,12 +362,20 @@ function ActiveGlobalPlayer({ activeVideoId }: ActiveGlobalPlayerProps) {
 			navigateToVideo(firstRelated.id);
 		}
 	}, [
-		autoPlayNext,
 		activeVideoId,
 		mixQuery.data,
 		videoQuery.data?.relatedVideos,
 		navigateToVideo,
 	]);
+
+	playNextRef.current = playNextTrack;
+
+	const handleVideoEnded = useCallback(() => {
+		if (!autoPlayNext) {
+			return;
+		}
+		playNextTrack();
+	}, [autoPlayNext, playNextTrack]);
 
 	const handleExitLandscape = useCallback(async () => {
 		await ScreenOrientation.lockAsync(
@@ -514,6 +576,9 @@ function ActiveGlobalPlayer({ activeVideoId }: ActiveGlobalPlayerProps) {
 					}}
 					javaScriptEnabled
 					domStorageEnabled
+					sharedCookiesEnabled
+					thirdPartyCookiesEnabled
+					userAgent={YOUTUBE_MOBILE_USER_AGENT}
 					allowsFullscreenVideo
 					allowsInlineMediaPlayback
 					mediaPlaybackRequiresUserAction={false}
@@ -544,6 +609,11 @@ function ActiveGlobalPlayer({ activeVideoId }: ActiveGlobalPlayerProps) {
 					</GestureDetector>
 				) : null}
 			</View>
+
+			<YoutubeWatchHistoryReporter
+				videoId={activeVideoId}
+				enabled={webHistoryConnected && playerMode === 'embed'}
+			/>
 		</Animated.View>
 	);
 }

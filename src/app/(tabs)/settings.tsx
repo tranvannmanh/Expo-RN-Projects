@@ -85,6 +85,12 @@ export default function SettingsScreen() {
               value={backgroundPlayback}
               onValueChange={setBackgroundPlayback}
               trackColor={{ false: theme.border, true: theme.accent }}
+              thumbColor={
+                backgroundPlayback
+                  ? theme.accentForeground
+                  : theme.textSecondary
+              }
+              ios_backgroundColor={theme.border}
             />
           </View>
 
