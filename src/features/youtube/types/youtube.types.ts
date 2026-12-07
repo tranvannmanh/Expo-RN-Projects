@@ -99,3 +99,23 @@ export interface MixPlaylist {
   title: string;
   videos: VideoItem[];
 }
+
+export interface CommentItem {
+  id: string;
+  authorName: string;
+  authorChannelId: string;
+  authorAvatarUrl: string;
+  isAuthorVerified: boolean;
+  isCreator: boolean;
+  content: string;
+  publishedTime: string;
+  likeCountText: string;
+  replyCount: number;
+  repliesContinuationToken: string | null;
+}
+
+export interface CommentsPage {
+  comments: CommentItem[];
+  totalCountText: string;
+  nextContinuationToken: string | null;
+}

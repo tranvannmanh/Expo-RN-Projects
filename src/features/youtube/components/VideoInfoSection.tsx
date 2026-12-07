@@ -5,7 +5,6 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { FontSize, Radius, Spacing } from '@/constants/theme';
 import {
-  formatCompactNumber,
   formatSubscribers,
   formatViewCount,
 } from '@/features/youtube/components/formatters';
@@ -42,29 +41,16 @@ export function VideoInfoSection({
       <View style={styles.statsRow}>
         <Text style={styles.metaText}>{metaParts.join(' • ')}</Text>
         <View style={styles.actionPills}>
-          {video.likes > 0 ? (
-            <View style={styles.likesPill}>
-              <Ionicons
-                name="thumbs-up-outline"
-                size={YOUTUBE_LAYOUT.ICON_SM}
-                color={theme.text}
-              />
-              <Text style={styles.likesText}>
-                {formatCompactNumber(video.likes)}
-              </Text>
-            </View>
-          ) : null}
-
           <Pressable
             onPress={onToggleSave}
-            style={isSaved ? styles.savePillActive : styles.likesPill}>
+            style={isSaved ? styles.savePillActive : styles.savePill}>
             <Ionicons
               name={isSaved ? 'bookmark' : 'bookmark-outline'}
               size={YOUTUBE_LAYOUT.ICON_SM}
               color={isSaved ? theme.accentForeground : theme.text}
             />
             <Text
-              style={isSaved ? styles.saveTextActive : styles.likesText}>
+              style={isSaved ? styles.saveTextActive : styles.saveText}>
               {isSaved ? 'Đã lưu' : 'Lưu'}
             </Text>
           </Pressable>
@@ -133,8 +119,6 @@ export function VideoInfoSection({
           </Text>
         </Pressable>
       ) : null}
-
-      <Text style={styles.relatedHeading}>Video đề xuất</Text>
     </View>
   );
 }
@@ -168,7 +152,7 @@ function createStyles(theme: ReturnType<typeof useTheme>) {
       alignItems: 'center',
       gap: Spacing.two,
     },
-    likesPill: {
+    savePill: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: Spacing.one,
@@ -186,7 +170,7 @@ function createStyles(theme: ReturnType<typeof useTheme>) {
       paddingVertical: Spacing.one,
       borderRadius: Radius.full,
     },
-    likesText: {
+    saveText: {
       color: theme.text,
       fontSize: FontSize.sm,
       fontWeight: '600',
@@ -263,12 +247,6 @@ function createStyles(theme: ReturnType<typeof useTheme>) {
       color: theme.textSecondary,
       fontSize: FontSize.sm,
       fontWeight: '700',
-    },
-    relatedHeading: {
-      color: theme.text,
-      fontSize: FontSize.base,
-      fontWeight: '700',
-      paddingTop: Spacing.one,
     },
   });
 }

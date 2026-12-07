@@ -1,11 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FontSize, Radius, Spacing } from '@/constants/theme';
+import { CommentsPreviewCard } from '@/features/youtube/components/CommentsPreviewCard';
+import { CommentsSheet } from '@/features/youtube/components/CommentsSheet';
 import { CompactVideoCard } from '@/features/youtube/components/CompactVideoCard';
 import { MixQueueCard } from '@/features/youtube/components/MixQueueCard';
 import {
@@ -15,11 +17,13 @@ import {
 import { VideoInfoSection } from '@/features/youtube/components/VideoInfoSection';
 import { YOUTUBE_LAYOUT } from '@/features/youtube/constants/youtube.constants';
 import { useMixPlaylist } from '@/features/youtube/hooks/useMixPlaylist';
+import { useVideoComments } from '@/features/youtube/hooks/useVideoComments';
 import { useVideoDetails } from '@/features/youtube/hooks/useVideoDetails';
 import { useWatchDisplay } from '@/features/youtube/hooks/useWatchDisplay';
 import { useLibraryStore } from '@/features/youtube/store/library.store';
 import { usePlayerStore } from '@/features/youtube/store/player.store';
 import type {
+  CommentItem,
   VideoDetails,
   VideoItem,
 } from '@/features/youtube/types/youtube.types';
@@ -67,8 +71,29 @@ export default function WatchScreen() {
   const { data, isLoading, error, refetch } = useVideoDetails(videoId);
   const mixQuery = useMixPlaylist(videoId, activeMixId);
   const mixData = mixQuery.data ?? null;
+  const commentsQuery = useVideoComments(videoId);
+  const [showComments, setShowComments] = useState(false);
+
+  const comments = useMemo(() => {
+    const pages = commentsQuery.data?.pages ?? [];
+    const seen = new Set<string>();
+    const list: CommentItem[] = [];
+    for (const page of pages) {
+      for (const item of page.comments) {
+        if (!seen.has(item.id)) {
+          seen.add(item.id);
+          list.push(item);
+        }
+      }
+    }
+    return list;
+  }, [commentsQuery.data?.pages]);
+
+  const totalCommentsText =
+    commentsQuery.data?.pages[0]?.totalCountText ?? '';
 
   useEffect(() => {
+    setShowComments(false);
     if (videoId) {
       openVideo(videoId, activeMixId);
     }
@@ -170,7 +195,29 @@ export default function WatchScreen() {
         </View>
       </View>
 
-      {isLoading ? (
+      {showComments ? (
+        <CommentsSheet
+          comments={comments}
+          totalCountText={totalCommentsText}
+          isLoading={commentsQuery.isLoading}
+          errorMessage={commentsQuery.error?.message}
+          hasNextPage={Boolean(commentsQuery.hasNextPage)}
+          isFetchingNextPage={commentsQuery.isFetchingNextPage}
+          onRetry={() => {
+            void commentsQuery.refetch();
+          }}
+          onLoadMore={() => {
+            void commentsQuery.fetchNextPage();
+          }}
+          onClose={() => setShowComments(false)}
+          onPressChannel={(channelId) =>
+            router.push({
+              pathname: '/channel/[id]',
+              params: { id: channelId },
+            })
+          }
+        />
+      ) : isLoading ? (
         <LoadingState message="Đang tải thông tin video..." />
       ) : error || !data ? (
         <ErrorState
@@ -211,6 +258,13 @@ export default function WatchScreen() {
                   })
                 }
               />
+              <CommentsPreviewCard
+                totalCountText={totalCommentsText}
+                topComment={comments[0] ?? null}
+                isLoading={commentsQuery.isLoading}
+                onPress={() => setShowComments(true)}
+              />
+              <Text style={styles.relatedHeading}>Video đề xuất</Text>
             </>
           }
           renderItem={({ item }) => (
@@ -302,6 +356,14 @@ function createStyles(theme: ReturnType<typeof useTheme>) {
       color: theme.text,
       fontSize: FontSize.xs,
       fontWeight: '600',
+    },
+    relatedHeading: {
+      color: theme.text,
+      fontSize: FontSize.base,
+      fontWeight: '700',
+      paddingHorizontal: Spacing.three,
+      paddingTop: Spacing.two,
+      paddingBottom: Spacing.one,
     },
   });
 }

@@ -6,6 +6,8 @@ import type {
   ApiInstance,
   ChannelDetails,
   ChannelItem,
+  CommentItem,
+  CommentsPage,
   InstanceType,
   MixPlaylist,
   RegionCode,
@@ -1015,4 +1017,315 @@ export async function getChannelDetails(
   _preferredBaseUrl?: string
 ): Promise<ChannelDetails> {
   return innerTubeChannelDetails(channelId);
+}
+
+function readContinuationToken(node: unknown): string | null {
+  if (!isRecord(node)) {
+    return null;
+  }
+  const endpoint = isRecord(node.continuationEndpoint)
+    ? node.continuationEndpoint
+    : null;
+  const cmd =
+    endpoint && isRecord(endpoint.continuationCommand)
+      ? endpoint.continuationCommand
+      : null;
+  return cmd && typeof cmd.token === 'string' && cmd.token.length > 0
+    ? cmd.token
+    : null;
+}
+
+function mapCommentEntityPayload(
+  payload: JsonRecord,
+  repliesContinuationToken: string | null
+): CommentItem | null {
+  const props = isRecord(payload.properties) ? payload.properties : null;
+  const author = isRecord(payload.author) ? payload.author : null;
+  const toolbar = isRecord(payload.toolbar) ? payload.toolbar : null;
+  if (!props) {
+    return null;
+  }
+  const id = typeof props.commentId === 'string' ? props.commentId : '';
+  const contentObj = isRecord(props.content) ? props.content : null;
+  const content =
+    contentObj && typeof contentObj.content === 'string'
+      ? contentObj.content.trim()
+      : '';
+  if (!id || !content) {
+    return null;
+  }
+
+  const avatarRaw =
+    author && typeof author.avatarThumbnailUrl === 'string'
+      ? author.avatarThumbnailUrl
+      : '';
+  const authorAvatarUrl = avatarRaw.startsWith('//')
+    ? `https:${avatarRaw}`
+    : avatarRaw;
+  const replyCountRaw =
+    toolbar && typeof toolbar.replyCount === 'string' ? toolbar.replyCount : '';
+  const likeCountText =
+    toolbar && typeof toolbar.likeCountNotliked === 'string'
+      ? toolbar.likeCountNotliked.trim()
+      : '';
+
+  return {
+    id,
+    authorName:
+      author && typeof author.displayName === 'string' && author.displayName
+        ? author.displayName
+        : 'Người dùng YouTube',
+    authorChannelId:
+      author && typeof author.channelId === 'string' ? author.channelId : '',
+    authorAvatarUrl,
+    isAuthorVerified: Boolean(author?.isVerified),
+    isCreator: Boolean(author?.isCreator),
+    content,
+    publishedTime:
+      typeof props.publishedTime === 'string' ? props.publishedTime : '',
+    likeCountText,
+    replyCount: parseHumanNumber(replyCountRaw),
+    repliesContinuationToken,
+  };
+}
+
+function parseCommentsResponse(
+  data: JsonRecord,
+  fallbackCountText: string
+): CommentsPage {
+  const payloadNodes = collectByKeys(data, ['commentEntityPayload']);
+  const payloadById = new Map<string, JsonRecord>();
+  for (const node of payloadNodes) {
+    const props = isRecord(node.value.properties)
+      ? node.value.properties
+      : null;
+    const commentId =
+      props && typeof props.commentId === 'string' ? props.commentId : '';
+    if (commentId) {
+      payloadById.set(commentId, node.value);
+    }
+  }
+
+  let totalCountText = fallbackCountText;
+  const headerNodes = collectByKeys(data, ['commentsHeaderRenderer']);
+  for (const h of headerNodes) {
+    const text = readText(h.value.countText) || readText(h.value.titleText);
+    if (text) {
+      totalCountText = text;
+      break;
+    }
+  }
+
+  const orderedEntries: Array<{
+    commentId: string;
+    repliesToken: string | null;
+  }> = [];
+  let nextContinuationToken: string | null = null;
+
+  const endpoints = Array.isArray(data.onResponseReceivedEndpoints)
+    ? data.onResponseReceivedEndpoints
+    : [];
+
+  for (const ep of endpoints) {
+    if (!isRecord(ep)) {
+      continue;
+    }
+    const reloadCmd = isRecord(ep.reloadContinuationItemsCommand)
+      ? ep.reloadContinuationItemsCommand
+      : null;
+    const appendCmd = isRecord(ep.appendContinuationItemsAction)
+      ? ep.appendContinuationItemsAction
+      : null;
+    const items =
+      (reloadCmd && Array.isArray(reloadCmd.continuationItems)
+        ? reloadCmd.continuationItems
+        : null) ??
+      (appendCmd && Array.isArray(appendCmd.continuationItems)
+        ? appendCmd.continuationItems
+        : null);
+
+    if (!items) {
+      continue;
+    }
+
+    for (const item of items) {
+      if (!isRecord(item)) {
+        continue;
+      }
+
+      if (isRecord(item.commentThreadRenderer)) {
+        const thread = item.commentThreadRenderer;
+        const vmWrapper = isRecord(thread.commentViewModel)
+          ? thread.commentViewModel
+          : null;
+        const vm =
+          vmWrapper && isRecord(vmWrapper.commentViewModel)
+            ? vmWrapper.commentViewModel
+            : null;
+        const commentId =
+          vm && typeof vm.commentId === 'string' ? vm.commentId : '';
+
+        let repliesToken: string | null = null;
+        const replies = isRecord(thread.replies) ? thread.replies : null;
+        const repliesRenderer =
+          replies && isRecord(replies.commentRepliesRenderer)
+            ? replies.commentRepliesRenderer
+            : null;
+        const repliesContents =
+          repliesRenderer && Array.isArray(repliesRenderer.contents)
+            ? repliesRenderer.contents
+            : [];
+        for (const rItem of repliesContents) {
+          if (isRecord(rItem) && isRecord(rItem.continuationItemRenderer)) {
+            repliesToken = readContinuationToken(
+              rItem.continuationItemRenderer
+            );
+            if (repliesToken) {
+              break;
+            }
+          }
+        }
+
+        if (commentId) {
+          orderedEntries.push({ commentId, repliesToken });
+        }
+      } else if (isRecord(item.commentViewModel)) {
+        const vm = item.commentViewModel;
+        const commentId =
+          typeof vm.commentId === 'string' ? vm.commentId : '';
+        if (commentId) {
+          orderedEntries.push({ commentId, repliesToken: null });
+        }
+      } else if (isRecord(item.continuationItemRenderer)) {
+        const token = readContinuationToken(item.continuationItemRenderer);
+        if (token) {
+          nextContinuationToken = token;
+        }
+      }
+    }
+  }
+
+  const comments: CommentItem[] = [];
+  const seen = new Set<string>();
+
+  if (orderedEntries.length > 0) {
+    for (const entry of orderedEntries) {
+      if (seen.has(entry.commentId)) {
+        continue;
+      }
+      const payload = payloadById.get(entry.commentId);
+      if (!payload) {
+        continue;
+      }
+      const mapped = mapCommentEntityPayload(payload, entry.repliesToken);
+      if (mapped) {
+        seen.add(mapped.id);
+        comments.push(mapped);
+      }
+    }
+  } else {
+    for (const payload of payloadById.values()) {
+      const mapped = mapCommentEntityPayload(payload, null);
+      if (mapped && !seen.has(mapped.id)) {
+        seen.add(mapped.id);
+        comments.push(mapped);
+      }
+    }
+  }
+
+  return {
+    comments,
+    totalCountText,
+    nextContinuationToken,
+  };
+}
+
+export async function getVideoComments(
+  videoId: string,
+  continuationToken?: string
+): Promise<CommentsPage> {
+  if (!videoId) {
+    return { comments: [], totalCountText: '', nextContinuationToken: null };
+  }
+
+  const client = {
+    ...WEB_CLIENT_CONTEXT,
+    hl: 'vi',
+    gl: 'VN',
+  };
+
+  let token = continuationToken ?? null;
+  let initialCountText = '';
+
+  if (!token) {
+    const nextData = await postInnerTube<JsonRecord>('next', {
+      context: { client },
+      videoId,
+    });
+
+    const entryHeaders = collectByKeys(nextData, [
+      'commentsEntryPointHeaderRenderer',
+    ]);
+    for (const h of entryHeaders) {
+      const count = readText(h.value.commentCount);
+      if (count) {
+        initialCountText = count;
+        break;
+      }
+    }
+
+    const sections = collectByKeys(nextData, ['itemSectionRenderer']);
+    for (const sec of sections) {
+      if (sec.value.sectionIdentifier === 'comment-item-section') {
+        const contents = Array.isArray(sec.value.contents)
+          ? sec.value.contents
+          : [];
+        for (const c of contents) {
+          if (isRecord(c) && isRecord(c.continuationItemRenderer)) {
+            token = readContinuationToken(c.continuationItemRenderer);
+            if (token) {
+              break;
+            }
+          }
+        }
+        break;
+      }
+    }
+
+    if (!token) {
+      return {
+        comments: [],
+        totalCountText: initialCountText,
+        nextContinuationToken: null,
+      };
+    }
+  }
+
+  const commentsData = await postInnerTube<JsonRecord>('next', {
+    context: { client },
+    continuation: token,
+  });
+
+  return parseCommentsResponse(commentsData, initialCountText);
+}
+
+export async function getCommentReplies(
+  continuationToken: string
+): Promise<CommentsPage> {
+  if (!continuationToken) {
+    return { comments: [], totalCountText: '', nextContinuationToken: null };
+  }
+
+  const repliesData = await postInnerTube<JsonRecord>('next', {
+    context: {
+      client: {
+        ...WEB_CLIENT_CONTEXT,
+        hl: 'vi',
+        gl: 'VN',
+      },
+    },
+    continuation: continuationToken,
+  });
+
+  return parseCommentsResponse(repliesData, '');
 }

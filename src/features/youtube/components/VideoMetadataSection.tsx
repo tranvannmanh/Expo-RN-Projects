@@ -5,7 +5,6 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { FontSize, Radius, Spacing } from '@/constants/theme';
 import {
-  formatCompactNumber,
   formatSubscribers,
   formatViewCount,
 } from '@/features/youtube/components/formatters';
@@ -37,18 +36,6 @@ export function VideoMetadataSection({
 
       <View style={styles.statsRow}>
         <Text style={styles.metaText}>{metaLine}</Text>
-        {video.likes > 0 ? (
-          <View style={styles.likePill}>
-            <Ionicons
-              name="thumbs-up-outline"
-              size={YOUTUBE_LAYOUT.ICON_SM}
-              color={theme.text}
-            />
-            <Text style={styles.likeText}>
-              {formatCompactNumber(video.likes)}
-            </Text>
-          </View>
-        ) : null}
       </View>
 
       <Pressable
@@ -139,20 +126,6 @@ function createStyles(theme: ReturnType<typeof useTheme>) {
       color: theme.textSecondary,
       fontSize: FontSize.sm,
       flex: 1,
-    },
-    likePill: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: Spacing.one,
-      backgroundColor: theme.backgroundElement,
-      paddingHorizontal: Spacing.twoHalf,
-      paddingVertical: Spacing.one,
-      borderRadius: Radius.full,
-    },
-    likeText: {
-      color: theme.text,
-      fontSize: FontSize.sm,
-      fontWeight: '600',
     },
     channelRow: {
       flexDirection: 'row',
